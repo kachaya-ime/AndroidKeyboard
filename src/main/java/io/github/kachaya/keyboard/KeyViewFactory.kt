@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import androidx.appcompat.widget.AppCompatButton
@@ -23,6 +22,10 @@ object KeyViewFactory {
      * アイコン（Drawable）をボタンの上下左右の中央に描画するカスタム Button です。
      */
     private class CenteredIconButton(context: Context) : AppCompatButton(context, null, 0) {
+        init {
+            gravity = android.view.Gravity.CENTER
+        }
+
         var centerIcon: Drawable? = null
             set(value) {
                 field = value
@@ -50,19 +53,15 @@ object KeyViewFactory {
      */
     fun createKeyButton(context: Context, config: KeyConfig, editorInfo: EditorInfo? = null): Button {
         val themedContext = KeyboardThemeManager.getThemedContext(context)
-        // 機能キー（コードあり）か文字キーかでスタイルと背景を切り替える
         val isFunctional = config.code != KeyConfig.CODE_NONE
-        val style = if (isFunctional) R.style.KbFunctionalKeyButton else R.style.KbCharacterButton
         val bgRes = if (isFunctional) R.drawable.kb_bg_function_button_selector else R.drawable.kb_bg_character_button_selector
 
-        // ContextThemeWrapper を使用してスタイルを適用した CenteredIconButton を生成
-        return CenteredIconButton(ContextThemeWrapper(themedContext, style)).apply {
+        return CenteredIconButton(themedContext).apply {
             tag = config
+            gravity = android.view.Gravity.CENTER
             isAllCaps = false
             setPadding(0, 0, 0, 0)
-            // 背景を明示的に設定（Borderless スタイルによる背景消失の防止）
             setBackgroundResource(bgRes)
-            // ラベルテキスト／アイコンとフォントサイズを設定
             updateKeyButton(this, config, editorInfo)
         }
     }

@@ -78,6 +78,17 @@ object KeyConfigActionMapper {
         KeyType.DPAD_UP -> KeyConfig.CODE_UP
         KeyType.DPAD_DOWN -> KeyConfig.CODE_DOWN
         KeyType.GAP -> KeyConfig.CODE_GAP
+        KeyType.TO_S0 -> KeyConfig.CODE_MODE_0
+        KeyType.TO_S1 -> KeyConfig.CODE_MODE_1
+        KeyType.TO_S2 -> KeyConfig.CODE_MODE_2
+        KeyType.TO_S3 -> KeyConfig.CODE_MODE_3
+        KeyType.TO_S4 -> KeyConfig.CODE_MODE_4
+        KeyType.TO_S5 -> KeyConfig.CODE_MODE_5
+        KeyType.TO_S6 -> KeyConfig.CODE_MODE_6
+        KeyType.TO_S7 -> KeyConfig.CODE_MODE_7
+        KeyType.TO_S8 -> KeyConfig.CODE_MODE_8
+        KeyType.TO_S9 -> KeyConfig.CODE_MODE_9
+        KeyType.TO_S10 -> KeyConfig.CODE_MODE_10
         else -> KeyConfig.CODE_NONE
     }
 
@@ -96,6 +107,17 @@ object KeyConfigActionMapper {
         KeyConfig.CODE_UP -> KeyType.DPAD_UP
         KeyConfig.CODE_DOWN -> KeyType.DPAD_DOWN
         KeyConfig.CODE_GAP -> KeyType.GAP
+        KeyConfig.CODE_MODE_0 -> KeyType.TO_S0
+        KeyConfig.CODE_MODE_1 -> KeyType.TO_S1
+        KeyConfig.CODE_MODE_2 -> KeyType.TO_S2
+        KeyConfig.CODE_MODE_3 -> KeyType.TO_S3
+        KeyConfig.CODE_MODE_4 -> KeyType.TO_S4
+        KeyConfig.CODE_MODE_5 -> KeyType.TO_S5
+        KeyConfig.CODE_MODE_6 -> KeyType.TO_S6
+        KeyConfig.CODE_MODE_7 -> KeyType.TO_S7
+        KeyConfig.CODE_MODE_8 -> KeyType.TO_S8
+        KeyConfig.CODE_MODE_9 -> KeyType.TO_S9
+        KeyConfig.CODE_MODE_10 -> KeyType.TO_S10
         else -> KeyType.CHARACTER
     }
 }

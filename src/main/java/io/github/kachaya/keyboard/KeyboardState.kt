@@ -18,5 +18,6 @@ data class KeyboardState(
     val symbol: Boolean = false,
     val symbolLocked: Boolean = false,
     val modeText: String? = null,
-    val modeIconResId: Int = 0
+    val modeIconResId: Int = 0,
+    val modeIndex: Int = 0
 )

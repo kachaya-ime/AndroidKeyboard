@@ -52,20 +52,21 @@ object KeyboardThemeManager {
     }
 
     /**
-     * キーボード用テーマ（ライト／ダーク）が適用された Configuration Context を生成して返します。
+     * キーボード用テーマ（ライト／ダーク）および AppCompat テーマが適用された Context を生成して返します。
      * リソース（colors, drawables, styles）を DayNight 切り替えする際に使用します。
      */
     fun getThemedContext(context: Context): Context {
         val mode = getThemeMode(context)
-        if (mode == ThemeMode.AUTO) return context
-
         val config = Configuration(context.resources.configuration).apply {
-            uiMode = when (mode) {
-                ThemeMode.DARK -> (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
-                ThemeMode.LIGHT -> (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
-                else -> uiMode
+            if (mode != ThemeMode.AUTO) {
+                uiMode = when (mode) {
+                    ThemeMode.DARK -> (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+                    ThemeMode.LIGHT -> (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+                    else -> uiMode
+                }
             }
         }
-        return context.createConfigurationContext(config)
+        val configContext = context.createConfigurationContext(config)
+        return androidx.appcompat.view.ContextThemeWrapper(configContext, androidx.appcompat.R.style.Theme_AppCompat_DayNight_NoActionBar)
     }
 }

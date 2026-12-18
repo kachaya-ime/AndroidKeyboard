@@ -6,12 +6,35 @@
     android:background="@color/kb_bg"
     android:orientation="vertical">
 
+    <!-- 最上行: IME内ツールバー (IMEステータス・機能・1行候補を共有) -->
     <LinearLayout
         android:id="@+id/candidate_bar_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
 
+        <!-- IME ステータス / ツールバー領域 -->
+        <LinearLayout
+            android:id="@+id/status_layout"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp">
+
+            <TextView
+                android:id="@+id/tv_ime_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="あ"
+                android:textColor="@color/kb_candidate_text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 1行候補表示領域 -->
         <HorizontalScrollView
             android:id="@+id/candidate_view"
             android:layout_width="0dp"
@@ -27,6 +50,7 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
+        <!-- 候補展開ボタン -->
         <Button
             android:id="@+id/btn_expand_candidates"
             style="@style/KbCandidateButton"
@@ -34,9 +58,21 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
             android:background="@drawable/kb_bg_function_button_selector"
-            android:textColor="@color/kb_function_button_fg"
             android:minWidth="24sp"
-            android:text="▼" />
+            android:text=""
+            android:textColor="@color/kb_function_button_fg" />
+
+        <!-- 設定画面起動ボタン (未入力時に表示) -->
+        <Button
+            android:id="@+id/btn_open_settings"
+            style="@style/KbCandidateButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/kb_bg_function_button_selector"
+            android:minWidth="24sp"
+            android:text="⚙"
+            android:textColor="@color/kb_function_button_fg" />
     </LinearLayout>
 
     <ScrollView

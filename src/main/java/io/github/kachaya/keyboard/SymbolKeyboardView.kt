@@ -45,7 +45,7 @@ class SymbolKeyboardView @JvmOverloads constructor(
 
         toggleKeyboardButton = ImageButton(ContextThemeWrapper(context, R.style.KbFunctionButton), null, 0).apply {
             setOnClickListener(::onClickToggleKeyboardButton)
-            setImageResource(R.drawable.kb_ic_keyboard_swap)
+            setImageResource(R.drawable.cycle_24px)
         }
 
         readPrefs()
@@ -62,7 +62,7 @@ class SymbolKeyboardView @JvmOverloads constructor(
             KeyboardLayoutManager.loadLayout(
                 context,
                 "custom_symbols_layout",
-                AssetLoader.loadAssetString(context, "layouts/combined_symbols.json")
+                AssetLoader.loadAssetString(context, "templates/combined_symbols.json")
             )
         )
         symbolsPrimary = symLayout.getOrNull(0)?.toList() ?: emptyList()

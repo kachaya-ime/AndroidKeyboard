@@ -11,7 +11,7 @@ import java.io.IOException
 object DefaultKeyboardLayoutConfig : KeyboardLayoutConfig {
     override fun getManagedLayoutKeys(): List<String> = listOf("qwerty", "tablet")
     override fun loadDefaultLayout(context: Context, layoutId: String): List<List<KeySpec>> {
-        return KeyboardLayoutParser.parseFromAsset(context, "layouts/${layoutId}_layout.json")
+        return KeyboardLayoutParser.parseFromAsset(context, "templates/${layoutId}_layout.json")
     }
     override fun getSpecialKeysPalette(layoutId: String): List<KeyConfig> {
         return if (layoutId.contains("tablet")) {

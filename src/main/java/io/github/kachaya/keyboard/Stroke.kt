@@ -1,47 +1,32 @@
 package io.github.kachaya.keyboard
 
+import android.content.Context
 import android.graphics.Path
 import android.graphics.PathMeasure
-import android.graphics.PointF
+import android.graphics.RectF
 import androidx.core.graphics.PathParser
+import org.json.JSONArray
+import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * 手書きのジェスチャ（Path）を解析し、登録された辞書から最適な文字コードを特定する認識エンジンクラスです。
  *
- * 認識プロセスは以下のステップで行われます：
- * 1. Pathのリサンプリング: 入力された軌跡を固定数（デフォルト32点）の点列に変換し、サンプリング密度の影響を排除します。
- * 2. 座標の正規化: 座標を 0.0〜1.0 の範囲に収めます。極端な長方形の場合はアスペクト比を維持し、それ以外は正方形にスケーリングしてサイズや位置の変動を吸収します。
- * 3. 特徴抽出: 方向配列（16方向）、正規化空間での全長、移動距離（累積および変位）、始点終点間距離などの幾何学的特徴を抽出します。
- * 4. 類似度計算（スコアリング）: 辞書内の候補に対し、量子化された方向差の平均に基づき不一致スコアを算出します。
+ * D:\JapaneseIME 側の `GraffitiStrokeRecognizer` に搭載されている機械学習型・重み付き k-NN 分類器
+ * （Feature-based Weighted k-NN: 68次元特徴量ベクトル + 等距離リサンプリング + アスペクト比補正スケール）
+ * のアルゴリズムを採用し、手書き軌跡の幾何学的特性を高精度に識別します。
  *
  * @param dictionary このエンジンが認識対象とする辞書エントリのリスト
  */
 class Stroke(private val dictionary: List<StrokeDictionaryEntry>) {
 
-    /**
-     * ジェスチャから抽出された幾何学的な特徴量を保持するクラスです。
-     */
-    class FeatureVector(
-        /** 各区間の量子化された方向インデックス（0〜DIRECTION_COUNT-1） */
-        var dir: IntArray = IntArray(0),
-        /** 正規化された [0, 1] 空間での軌跡の全長 */
-        var normalizedLength: Double = 0.0,
-        /** 始点の移動方向インデックス */
-        var startDir: Int = 0,
-        /** 終点の移動方向インデックス */
-        var endDir: Int = 0,
-        /** 始点と終点の直線距離。閉じ具合の指標になります（'o'と'c'の区別など） */
-        var startEndDist: Double = 0.0,
-        /** X方向の総移動距離（絶対値の和）。往復運動の強さを示します（'c'と'e'の区別など） */
-        var travelX: Double = 0.0,
-        /** Y方向の総移動距離（絶対値の和） */
-        var travelY: Double = 0.0
-    )
+    data class Point(val x: Float, val y: Float)
 
     /**
      * ストローク辞書に含まれる一つのエントリ（文字コードと特徴量）を表すクラスです。
@@ -49,148 +34,69 @@ class Stroke(private val dictionary: List<StrokeDictionaryEntry>) {
     data class StrokeDictionaryEntry(
         /** 文字コード（UnicodeまたはKey定数） */
         val code: Int,
-        /** その文字に対応するジェスチャの特徴量 */
-        val fv: FeatureVector
-    )
+        /** その文字に対応する機械学習用 68次元特徴量ベクトル */
+        val featureVector: FloatArray,
+        /** デバッグ・描画用の中心化点列（任意） */
+        val points: List<Point> = emptyList()
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+            other as StrokeDictionaryEntry
+            if (code != other.code) return false
+            if (!featureVector.contentEquals(other.featureVector)) return false
+            return true
+        }
 
-    /**
-     * SVG 形式のジェスチャ辞書データをパースするための一時エントリ構造体です。
-     */
-    private data class StrokeRawEntry(
-        val a: Int,
-        val n: Int,
-        val p: Int,
-        val svg: String
-    )
-
-    /**
-     * Path オブジェクトから座標を抽出し、点列に変換するためのクラスです。
-     */
-    private object StrokePathSampler {
-        fun sample(path: Path): List<PointF> {
-            val pm = PathMeasure(path, false)
-            val interval = pm.length / (DEFAULT_SAMPLING_COUNT - 1)
-            val pos = FloatArray(2)
-            return List(DEFAULT_SAMPLING_COUNT) { i ->
-                pm.getPosTan(i * interval, pos, null)
-                PointF(pos[0], pos[1])
-            }
+        override fun hashCode(): Int {
+            var result = code
+            result = 31 * result + featureVector.contentHashCode()
+            return result
         }
     }
 
     /**
-     * 軌跡（点列）の前処理を行うクラスです。
-     */
-    private object StrokePreprocessor {
-        fun normalize(pts: List<PointF>): List<PointF> {
-            var minX = Float.MAX_VALUE
-            var minY = Float.MAX_VALUE
-            var maxX = -Float.MAX_VALUE
-            var maxY = -Float.MAX_VALUE
-            for (p in pts) {
-                minX = min(minX, p.x)
-                minY = min(minY, p.y)
-                maxX = max(maxX, p.x)
-                maxY = max(maxY, p.y)
-            }
-            val w = maxX - minX
-            val h = maxY - minY
-            val scaleX: Float
-            val scaleY: Float
-            when {
-                w < h / 3.0f -> {
-                    scaleX = 1.0f / max(h, 1e-9f)
-                    scaleY = scaleX
-                }
-
-                h < w / 3.0f -> {
-                    scaleX = 1.0f / max(w, 1e-9f)
-                    scaleY = scaleX
-                }
-
-                else -> {
-                    scaleX = 1.0f / max(w, 1e-9f)
-                    scaleY = 1.0f / max(h, 1e-9f)
-                }
-            }
-            return pts.map { p -> PointF((p.x - minX) * scaleX, (p.y - minY) * scaleY) }
-        }
-    }
-
-    /**
-     * 点列から幾何学的な特徴を抽出するクラスです。
-     */
-    private object StrokeFeatureExtractor {
-        fun extract(pts: List<PointF>): FeatureVector {
-            val n = pts.size - 1
-            val bucketSize = 360.0 / DIRECTION_COUNT
-            val dir = IntArray(n) { i ->
-                val angle = atan2((pts[i + 1].y - pts[i].y).toDouble(), (pts[i + 1].x - pts[i].x).toDouble())
-                val deg = (Math.toDegrees(angle) + 360) % 360
-                (((deg + bucketSize / 2.0) % 360) / bucketSize).toInt()
-            }
-            var normalizedLength = 0.0
-            var travelX = 0.0
-            var travelY = 0.0
-            for (i in 0 until n) {
-                val dx = pts[i + 1].x - pts[i].x
-                val dy = pts[i + 1].y - pts[i].y
-                normalizedLength += hypot(dx.toDouble(), dy.toDouble())
-                travelX += abs(dx)
-                travelY += abs(dy)
-            }
-            return FeatureVector(
-                dir = dir,
-                normalizedLength = normalizedLength,
-                startDir = dir.firstOrNull() ?: 0,
-                endDir = dir.lastOrNull() ?: 0,
-                startEndDist = hypot((pts[0].x - pts[n].x).toDouble(), (pts[0].y - pts[n].y).toDouble()),
-                travelX = travelX,
-                travelY = travelY
-            )
-        }
-    }
-
-    /**
-     * 入力された Path を解析し、最適な文字コードを特定します。
+     * 入力された Path を解析し、最適な文字コードを特定します (Weighted k-NN 分類器)。
      *
      * @param path 入力された手書きの軌跡
      * @return 最も一致する文字コード（UnicodeまたはKey定数）。一致するものがない場合や軌跡が短すぎる場合は 0
      */
     fun recognize(path: Path): Int {
-        // 1. Path → 固定数の点列にリサンプリング
-        val pts = StrokePathSampler.sample(path)
-        if (pts.size < 2 || dictionary.isEmpty()) return 0
+        if (dictionary.isEmpty()) return 0
+        val rawPoints = PathSampler.sample(path)
+        if (rawPoints.size < 2) return 0
 
-        // 2. 前処理（座標の正規化）
-        val norm = StrokePreprocessor.normalize(pts)
+        val inputVector = extractFeatureVector(rawPoints) ?: return 0
 
-        // 3. 特徴抽出
-        val fv = StrokeFeatureExtractor.extract(norm)
+        data class ScoredMatch(
+            val entry: StrokeDictionaryEntry,
+            val dist: Float
+        )
 
-        // 4. 辞書検索とスコアリング（不一致度が最小の候補を選択）
-        val bestEntry = dictionary.minByOrNull { entry ->
-            val n = min(fv.dir.size, entry.fv.dir.size)
-            if (n <= 0) {
-                0.0
-            } else {
-                var dirDiffSum = 0.0
-                for (i in 0 until n) {
-                    dirDiffSum += dirDist(fv.dir[i], entry.fv.dir[i])
-                }
-                dirDiffSum / n
-            }
+        val scoredMatches = dictionary.map { entry ->
+            val dist = featureDistance(inputVector, entry.featureVector)
+            ScoredMatch(entry, dist)
+        }.sortedBy { it.dist }
+
+        // k-NN (k=5)
+        val top5 = scoredMatches.take(5)
+
+        // 重み付き投票 (Weighted k-NN)
+        val classScores = mutableMapOf<Int, Float>()
+        for ((idx, match) in top5.withIndex()) {
+            if (match.entry.code == 0) continue
+            val weight = 1.0f / (match.dist + 0.001f)
+            val score = weight * (6 - idx) // 上位順位ボーナス
+            classScores[match.entry.code] = (classScores[match.entry.code] ?: 0f) + score
         }
 
-        return bestEntry?.code ?: 0
+        val bestResultEntry = classScores.maxByOrNull { it.value }
+        return bestResultEntry?.key ?: 0
     }
 
     companion object {
-        /** 方向の量子化分割数。360度をこの数で分割します（現在は16方向、22.5度刻み）。 */
-        const val DIRECTION_COUNT = 16
-
-        /** デフォルトのサンプリング点数。複雑なジェスチャも十分に表現可能な値です。 */
-        const val DEFAULT_SAMPLING_COUNT = 32
+        private const val SQUARE_SIZE = 100f
+        private const val DEFAULT_SAMPLING_COUNT = 32
 
         /** アルファベット辞書のリスト */
         val ALPHABET_DIC: MutableList<StrokeDictionaryEntry> = mutableListOf()
@@ -201,101 +107,344 @@ class Stroke(private val dictionary: List<StrokeDictionaryEntry>) {
         /** 記号辞書のリスト */
         val PUNCTUATION_DIC: MutableList<StrokeDictionaryEntry> = mutableListOf()
 
-        init {
-            val source = listOf(
-                StrokeRawEntry('i'.code, '1'.code, '\''.code, "m 6,1 v 10"),
-                StrokeRawEntry(KeyConfig.CODE_SHIFT, 0, '!'.code, "m 6,11 v -10"),
-                StrokeRawEntry(KeyConfig.CODE_SPACE, KeyConfig.CODE_SPACE, '-'.code, "m 1,6 h 10"),
-                StrokeRawEntry(KeyConfig.CODE_BACKSPACE, KeyConfig.CODE_BACKSPACE, KeyConfig.CODE_BACKSPACE, "m 11,6 h -10"),
-                StrokeRawEntry(KeyConfig.CODE_ENTER, KeyConfig.CODE_ENTER, ','.code, "m 10,2 -8,8"),
-                StrokeRawEntry(KeyConfig.CODE_CTRL, KeyConfig.CODE_CTRL, '/'.code, "m 2,10 8,-8"),
-                StrokeRawEntry(KeyConfig.CODE_SYM, KeyConfig.CODE_SYM, '\\'.code, "m 2,2 8,8"),
-                StrokeRawEntry(KeyConfig.CODE_CANCEL, KeyConfig.CODE_CANCEL, KeyConfig.CODE_CANCEL, "m 10,10 -8,-8"),
-                StrokeRawEntry(KeyConfig.CODE_DOWN, KeyConfig.CODE_DOWN, ':'.code, "m 6,1 v 10 -10"),
-                StrokeRawEntry(KeyConfig.CODE_UP, KeyConfig.CODE_UP, '|'.code, "m 6,11 v -10 10"),
-                StrokeRawEntry(KeyConfig.CODE_RIGHT, KeyConfig.CODE_RIGHT, '_'.code, "m 1,6 h 10 -10"),
-                StrokeRawEntry(KeyConfig.CODE_LEFT, KeyConfig.CODE_LEFT, 0, "m 11,6 h -10 10"),
-                StrokeRawEntry(0, '8'.code, ';'.code, "m 10,2 -8,8 8,-8"),
-                StrokeRawEntry(KeyConfig.CODE_8_2_8, KeyConfig.CODE_8_2_8, KeyConfig.CODE_8_2_8, "m 2,10 8,-8 -8,8"),
-                StrokeRawEntry(KeyConfig.CODE_10_4_10, KeyConfig.CODE_10_4_10, KeyConfig.CODE_10_4_10, "m 2,2 8,8 -8,-8"),
-                StrokeRawEntry(0, 0, '`'.code, "m 10,10 -8,-8 8,8"),
-                StrokeRawEntry(KeyConfig.CODE_SHORTCUT, KeyConfig.CODE_SHORTCUT, 0, "m 3,11 c 0,0 5,-4 5,-7 0,-3 -2,-3 -2,-3 0,0 -2,0 -2,3 0,3 5,7 5,7"),
-                StrokeRawEntry('a'.code, '1'.code, '^'.code, "m 2,11 c 0,0 3,-10 4,-10 1,0 4,10 4,10"),
-                StrokeRawEntry('b'.code, 0, 0, "m 3,11 v -7 c 0,0 0,-3 3,-3 3,0 3,2 3,2 0,3 -5,3 -5,3 7,0 6,5 2,5 -1,0 -2,-1 -2,-1"),
-                StrokeRawEntry('b'.code, 0, 0, "m 3,1 v 8 c 0,0 0,-8 3,-8 3,0 3,2 3,2 0,3 -5,3 -5,3 7,0 6,5 2,5 -2,0 -3,-1 -3,-1"),
-                StrokeRawEntry('c'.code, 0, '('.code, "m 9,3 c 0,0 -1,-2 -3,-2 -4,0 -4,5 -4,5 0,0 0,5 4,5 2,0 3,-2 3,-2"),
-                StrokeRawEntry('c'.code, 0, '('.code, "m 8,1 c 0,0 -4,1 -4,5 0,4 4,5 4,5"),
-                StrokeRawEntry('d'.code, 0, 0, "m 3,1 v 8 c 0,0 0,-8 3,-8 4,0 4,5 4,5 0,0 0,5 -4,5 -2,0 -3,-1 -3,-1"),
-                StrokeRawEntry('d'.code, 0, 0, "m 3,11 v -8 c 0,0 0,-2 2,-2 5,0 5,5 5,5 0,0 0,5 -6,5"),
-                StrokeRawEntry('e'.code, 0, '{'.code, "m 8,2 c 0,0 -5,0 -5,4 0,4 5,0 5,0 -5,0 -5,4 0,4"),
-                StrokeRawEntry('f'.code, 0, 0, "m 9,1 h -4 c -1,0 -2,1 -2,2 v 8"),
-                StrokeRawEntry('f'.code, 0, KeyConfig.CODE_TAB, "m 3,11 v -8 c 0,-1 1,-2 2,-2 h 4"),
-                StrokeRawEntry('g'.code, 0, 0, "m 9,2 c 0,0 -1,-1 -3,-1 -4,0 -4,5 -4,5 0,0 0,5 4,5 3,0 3,-3 3,-3 0,-2 -3,-2 -3,-2 h 4"),
-                StrokeRawEntry('g'.code, '6'.code, 0, "m 8,1 c 0,0 -5,0 -5,6 0,4 3,4 3,4 0,0 3,0 3,-3 0,-2 -2,-2 -2,-2 -2,0 -3,1 -3,1"),
-                StrokeRawEntry('h'.code, '9'.code, '#'.code, "m 3,1 v 10 c 0,0 0,-6 3,-6 3,0 3,6 3,6"),
-                StrokeRawEntry('h'.code, '9'.code, '#'.code, "m 2,1 v 9 c 0,1 1,1 2,0 l 4,-8 c 1,-1 2,-1 2,0 v 9"),
-                StrokeRawEntry('j'.code, 0, ','.code, "m 9,1 v 8 c 0,1 -1,2 -2,2 h -4"),
-                StrokeRawEntry('k'.code, 0, '+'.code, "m 10,1 c 0,0 -3,7 -6,7 -2,0 -2,-2 -2,-2 0,0 0,-2 2,-2 3,0 6,7 6,7"),
-                StrokeRawEntry('k'.code, 0, '+'.code, "m 11,3 c 0,0 -4,5 -7,5 -4,0 -4,-4 0,-4 3,0 7,5 7,5"),
-                StrokeRawEntry('l'.code, '4'.code, '('.code, "m 2,1 v 8 c 0,1 1,2 2,2 h 6"),
-                StrokeRawEntry('m'.code, 0, 0, "m 2,11 c 0,0 0,-10 2,-10 2,0 2,6 2,6 0,0 0,-6 2,-6 2,0 2,10 2,10"),
-                StrokeRawEntry('m'.code, 0, 0, "m 2,1 v 10 c 0,0 0,-10 2,-10 2,0 2,6 2,6 0,0 0,-6 2,-6 2,0 2,10 2,10"),
-                StrokeRawEntry('n'.code, 0, '"'.code, "m 2,11 v -9 c 0,-1 1,-1 2,0 l 4,8 c 1,1 2,1 2,0 l 0,-9"),
-                StrokeRawEntry('o'.code, '0'.code, '@'.code, "m 5,1 c 0,0 -3,1 -3,5 0,5  4,5  4,5 0,0  4,0  4,-5 0,-4 -3,-5 -3,-5"),
-                StrokeRawEntry('o'.code, '0'.code, '@'.code, "m 7,1 c 0,0  3,1  3,5 0,5 -4,5 -4,5 0,0 -4,0 -4,-5 0,-4  3,-5  3,-5"),
-                StrokeRawEntry('p'.code, 0, 0, "m 3,1 v 10 c 0,0 0,-10 3,-10 3,0 3,2 3,2 0,3 -5,3 -5,3"),
-                StrokeRawEntry('p'.code, 0, 0, "m 3,11 v -7 c 0,0 0,-3 3,-3 3,0 3,2 3,2 0,3 -5,3 -5,3"),
-                StrokeRawEntry('q'.code, 0, 0, "m 4,2 c 0,0 -2,1 -2,5 0,4 3,4 3,4 0,0 4,0 4,-5 0,-4 -3,-5 -3,-5 h 4"),
-                StrokeRawEntry('r'.code, 0, 0, "m 3,1 v 10 c 0,0 0,-10 3,-10 3,0 3,2 3,2 0,3 -5,3 -5,3 4,0 5,5 5,5"),
-                StrokeRawEntry('r'.code, 0, 0, "m 3,11 v -7 c 0,0 0,-3 3,-3 3,0 3,2 3,2 0,3 -5,3 -5,3 4,0 5,5 5,5"),
-                StrokeRawEntry('s'.code, '5'.code, '$'.code, "m 9,3 c 0,0 -1,-2 -3,-2 0,0 -3,0 -3,3 0,3 6,1 6,4 0,3 -3,3 -3,3 -2,0 -3,-2 -3,-2"),
-                StrokeRawEntry('s'.code, '5'.code, '$'.code, "m 9,1 c 0,0 -4,0 -5,1 -1,1 -1,4 -1,4 0,0 7,-3 7,2 0,3 -4,3 -4,3 -2,0 -3,-1 -3,-1"),
-                StrokeRawEntry('t'.code, '7'.code, '?'.code, "m 3,1 h 4 c 2,0 2,1 2,2 v 8"),
-                StrokeRawEntry('t'.code, '7'.code, '?'.code, "m 3,1 h 5 c 1,0 1,1 0,4 l -2,6"),
-                StrokeRawEntry('u'.code, '0'.code, 0, "m 2,1 v 6 c 0,0 0,4 4,4 4,0 4,-4 4,-4 v -6"),
-                StrokeRawEntry('v'.code, '0'.code, 0, "m 10,1 c 0,0 -3,10 -4,10 -1,0 -4,-10 -4,-10"),
-                StrokeRawEntry('v'.code, 0, 0, "m 2,1 c 0,0 2,10 3,10 1,0 2,-9 2,-9 0,-1 1,-1 2,-1 h 1"),
-                StrokeRawEntry('w'.code, 0, 0, "m 2,1 c 0,0 0,10 2,10 2,0 2,-6 2,-6 0,0 0,6 2,6 2,0 2,-10 2,-10"),
-                StrokeRawEntry('x'.code, '6'.code, '*'.code, "m 2,1 c 0,0 4,7 6,7 2,0 2,-2 2,-2 0,0 0,-2 -2,-2 -2,0 -6,7 -6,7"),
-                StrokeRawEntry('x'.code, '6'.code, '*'.code, "m 1,3 c 0,0 4,5 7,5 4,0 4,-4 0,-4 -3,0 -7,5 -7,5"),
-                StrokeRawEntry('y'.code, '8'.code, '&'.code, "m 3,1 v 2 c 0,0 0,2 2,2 2,0 3,-4 3,-4 0,0 -1,10 -3,10 -1,0 -2,-1 -1,-3 1,-2 6,-4 6,-4"),
-                StrokeRawEntry('y'.code, '8'.code, '&'.code, "m 3,1 c 0,0 5,4 5,7 0,3 -2,3 -2,3 0,0 -2,0 -2,-3 0,-3 5,-7 5,-7"),
-                StrokeRawEntry('z'.code, '2'.code, '='.code, "m 2,1 h 7 c 1,0 1,1 0,2 l -6,6 c -1,1 -1,2 0,2 h 7"),
-                StrokeRawEntry('z'.code, '2'.code, '='.code, "m 3,4 c 0,0 0,-3 3,-3 3,0 3,3 3,3 0,2 -6,7 -6,7 h 6"),
-                StrokeRawEntry('b'.code, '3'.code, '}'.code, "m 4,2 c 0,0 1,-1 2,-1 4,0 4,5 0,5 4,0 4,5 0,5 -2,0 -3,-2 -3,-2"),
-                StrokeRawEntry('s'.code, '5'.code, '$'.code, "m 4,1 -1,5 c 0,0 7,-3 7,2 0,3 -4,3 -4,3 -2,0 -3,-1 -3,-1"),
-                StrokeRawEntry(0, '8'.code, '&'.code, "m 4,1 c 0,0 5,0 5,2 0,2 -6,2 -6,5 0,3 3,3 3,3 0,0 3,0 3,-3 0,-3 -6,-5 -6,-5"),
-                StrokeRawEntry(0, '8'.code, '&'.code, "m 9,1 c 0,0 -5,4 -5,7 0,3 2,3 2,3 0,0 2,0 2,-3 0,-3 -5,-7 -5,-7"),
-                StrokeRawEntry('s'.code, '9'.code, 0, "m 8,1 c 0,0 -5,0 -5,3 0,3 5,2 6,-1 l -2,8"),
-                StrokeRawEntry(0, 0, '?'.code, "m 3,6 c 0,0 1,-2 3,-2 0,0 3,0 3,2 0,3 -3,3 -3,8"),
-                StrokeRawEntry(0, 0, ')'.code, "m 4,1 c 0,0 4,1 4,5 0,4 -4,5 -4,5"),
-                StrokeRawEntry(0, 0, '<'.code, "m 11,10 c 0,0 -10,-3 -10,-4 0,-1 10,-4 10,-4"),
-                StrokeRawEntry(0, 0, '>'.code, "m 1,10 c 0,0 10,-3 10,-4 0,-1 -10,-4 -10,-4"),
-                StrokeRawEntry(0, 0, '['.code, "m 9,9 c 0,0 -1,2 -3,2 -4,0 -4,-5 0,-5 -4,0 -4,-5 0,-5 1,0 2,1 2,1"),
-                StrokeRawEntry(0, 0, ']'.code, "m 3,9 c 0,0 1,2 3,2 4,0 4,-5 0,-5 4,0 4,-5 0,-5 -1,0 -2,1 -2,1"),
-                StrokeRawEntry(0, 0, '%'.code, "m 1,1 c 0,0 4,4 4,7 0,4 -3,4 -3,0 0,-3 3,-5 4,-5 1,0 4,2 4,5 0,4 -3,4 -3,0 0,-3.5 4,-7 4,-7"),
-                StrokeRawEntry(0, 0, '~'.code, "m 9,1 v 9 c 0,2 -1,0 -3,-4 -2,-4 -3,-6 -3,-4 v 9")
-            )
+        /** アセットからロード済みかどうか */
+        private var isLoadedFromAsset = false
 
-            for (re in source) {
-                try {
-                    val path = PathParser.createPathFromPathData(re.svg)
-                    val pts = StrokePathSampler.sample(path)
-                    if (pts.size >= 2) {
-                        val fv = StrokeFeatureExtractor.extract(StrokePreprocessor.normalize(pts))
-                        if (re.a != 0) ALPHABET_DIC.add(StrokeDictionaryEntry(re.a, fv))
-                        if (re.n != 0) NUMERIC_DIC.add(StrokeDictionaryEntry(re.n, fv))
-                        if (re.p != 0) PUNCTUATION_DIC.add(StrokeDictionaryEntry(re.p, fv))
+        init {
+            initDefaultDictionaries()
+        }
+
+        fun parseStrokeCode(codeStr: String?): Int {
+            if (codeStr.isNullOrEmpty()) return 0
+            return when (codeStr.lowercase(Locale.ROOT)) {
+                "space" -> KeyConfig.CODE_SPACE
+                "backspace" -> KeyConfig.CODE_BACKSPACE
+                "shift" -> KeyConfig.CODE_SHIFT
+                "return", "enter" -> KeyConfig.CODE_ENTER
+                "ctrl" -> KeyConfig.CODE_CTRL
+                "menu", "sym" -> KeyConfig.CODE_SYM
+                "cancel" -> KeyConfig.CODE_CANCEL
+                "dpad_right", "right" -> KeyConfig.CODE_RIGHT
+                "dpad_down", "down" -> KeyConfig.CODE_DOWN
+                "dpad_left", "left" -> KeyConfig.CODE_LEFT
+                "dpad_up", "up" -> KeyConfig.CODE_UP
+                "shortcut" -> KeyConfig.CODE_SHORTCUT
+                "tab" -> KeyConfig.CODE_TAB
+                "8_2_8" -> KeyConfig.CODE_8_2_8
+                "10_4_10" -> KeyConfig.CODE_10_4_10
+                else -> {
+                    if (codeStr.length == 1) {
+                        codeStr[0].code
+                    } else {
+                        0
                     }
-                } catch (_: Exception) {
                 }
             }
         }
 
-        /** 方向インデックス間の円環的な距離（最小の角度差）を計算します */
-        private fun dirDist(a: Int, b: Int): Int {
-            val d = abs(a - b)
-            return min(d, DIRECTION_COUNT - d)
+        /**
+         * Path から固定数 (DEFAULT_SAMPLING_COUNT) の点列を均等サンプリングします。
+         */
+        private object PathSampler {
+            fun sample(path: Path): List<Point> {
+                val pts = ArrayList<Point>()
+                val pm = PathMeasure(path, false)
+                val length = pm.length
+                if (length <= 0f) {
+                    val bounds = RectF()
+                    path.computeBounds(bounds, true)
+                    if (!bounds.isEmpty) {
+                        pts.add(Point(bounds.centerX(), bounds.centerY()))
+                    }
+                    return pts
+                }
+                val interval = length / (DEFAULT_SAMPLING_COUNT - 1)
+                val pos = FloatArray(2)
+                for (i in 0 until DEFAULT_SAMPLING_COUNT) {
+                    val dist = minOf(i * interval, length)
+                    pm.getPosTan(dist, pos, null)
+                    pts.add(Point(pos[0], pos[1]))
+                }
+                return pts
+            }
+        }
+
+        private fun samplePoints(points: List<Point>, count: Int = DEFAULT_SAMPLING_COUNT): List<Point> {
+            if (points.isEmpty()) return emptyList()
+            if (points.size == 1 || count <= 1) return List(count) { points[0] }
+
+            val dists = FloatArray(points.size)
+            dists[0] = 0f
+            for (i in 0 until points.size - 1) {
+                val d = hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y)
+                dists[i + 1] = dists[i] + d
+            }
+            val totalLen = dists.last()
+            if (totalLen <= 0f) return List(count) { points[0] }
+
+            val interval = totalLen / (count - 1)
+            val result = ArrayList<Point>(count)
+            result.add(points.first())
+
+            var segIdx = 0
+            for (i in 1 until count - 1) {
+                val targetDist = i * interval
+                while (segIdx < points.size - 2 && dists[segIdx + 1] < targetDist) {
+                    segIdx++
+                }
+                val segStartDist = dists[segIdx]
+                val segEndDist = dists[segIdx + 1]
+                val segLen = segEndDist - segStartDist
+                val t = if (segLen > 0f) (targetDist - segStartDist) / segLen else 0f
+                val p1 = points[segIdx]
+                val p2 = points[segIdx + 1]
+                val x = p1.x + t * (p2.x - p1.x)
+                val y = p1.y + t * (p2.y - p1.y)
+                result.add(Point(x, y))
+            }
+            result.add(points.last())
+            return result
+        }
+
+        private fun computeBoundingBox(points: List<Point>): FloatArray {
+            var minX = Float.MAX_VALUE
+            var minY = Float.MAX_VALUE
+            var maxX = -Float.MAX_VALUE
+            var maxY = -Float.MAX_VALUE
+            for (p in points) {
+                minX = min(minX, p.x)
+                minY = min(minY, p.y)
+                maxX = max(maxX, p.x)
+                maxY = max(maxY, p.y)
+            }
+            return floatArrayOf(minX, minY, maxX, maxY)
+        }
+
+        private fun scaleToSquare(points: List<Point>, size: Float = SQUARE_SIZE): List<Point> {
+            if (points.isEmpty()) return emptyList()
+
+            val (minX, minY, maxX, maxY) = computeBoundingBox(points)
+            val w = maxX - minX
+            val h = maxY - minY
+
+            if (w <= h * 0.25f) {
+                val scaleY = if (h > 0f) size / h else 1f
+                return points.map { p ->
+                    Point(
+                        x = size / 2f,
+                        y = (p.y - minY) * scaleY
+                    )
+                }
+            } else if (h <= w * 0.25f) {
+                val scaleX = if (w > 0f) size / w else 1f
+                return points.map { p ->
+                    Point(
+                        x = (p.x - minX) * scaleX,
+                        y = size / 2f
+                    )
+                }
+            }
+
+            val scaleX = if (w > 0f) size / w else 1f
+            val scaleY = if (h > 0f) size / h else 1f
+
+            return points.map { p ->
+                Point(
+                    x = (p.x - minX) * scaleX,
+                    y = (p.y - minY) * scaleY
+                )
+            }
+        }
+
+        private fun translateToOrigin(points: List<Point>): List<Point> {
+            val cx = points.map { it.x }.average().toFloat()
+            val cy = points.map { it.y }.average().toFloat()
+            return points.map { Point(it.x - cx, it.y - cy) }
+        }
+
+        /**
+         * 68次元の機械学習用高次元特徴量ベクトルを抽出します。
+         * 正規化した中心座標 (64次元) + 幾何学メトリクス (pathLength, startEndDistance, totalDx, totalDy)
+         */
+        private fun extractFeatureVector(rawPoints: List<Point>): FloatArray? {
+            if (rawPoints.isEmpty()) return null
+            val sampled = samplePoints(rawPoints, DEFAULT_SAMPLING_COUNT)
+            if (sampled.isEmpty()) return null
+            val scaled = scaleToSquare(sampled, SQUARE_SIZE)
+            val centered = translateToOrigin(scaled)
+
+            var totalDx = 0f
+            var totalDy = 0f
+            var pathLength = 0f
+            for (i in 0 until scaled.size - 1) {
+                val dx = scaled[i + 1].x - scaled[i].x
+                val dy = scaled[i + 1].y - scaled[i].y
+                totalDx += abs(dx)
+                totalDy += abs(dy)
+                pathLength += hypot(dx, dy)
+            }
+            val startEndDistance = if (scaled.size >= 2) {
+                hypot(scaled.last().x - scaled.first().x, scaled.last().y - scaled.first().y)
+            } else 0f
+
+            val vec = FloatArray(centered.size * 2 + 4)
+            for (i in centered.indices) {
+                vec[i * 2] = centered[i].x / SQUARE_SIZE
+                vec[i * 2 + 1] = centered[i].y / SQUARE_SIZE
+            }
+            val offset = centered.size * 2
+            vec[offset] = pathLength / SQUARE_SIZE
+            vec[offset + 1] = startEndDistance / SQUARE_SIZE
+            vec[offset + 2] = totalDx / SQUARE_SIZE
+            vec[offset + 3] = totalDy / SQUARE_SIZE
+            return vec
+        }
+
+        private fun featureDistance(v1: FloatArray, v2: FloatArray): Float {
+            if (v1.size != v2.size) return Float.MAX_VALUE
+            var sum = 0f
+            for (i in v1.indices) {
+                val diff = v1[i] - v2[i]
+                sum += diff * diff
+            }
+            return sqrt(sum)
+        }
+
+        private fun rotatePoints(points: List<Point>, angleDeg: Int): List<Point> {
+            if (points.isEmpty()) return emptyList()
+            val start = points.first()
+            val rad = Math.toRadians(angleDeg.toDouble())
+            val cos = cos(rad).toFloat()
+            val sin = sin(rad).toFloat()
+
+            return points.map { p ->
+                val dx = p.x - start.x
+                val dy = p.y - start.y
+                val rx = dx * cos - dy * sin
+                val ry = dx * sin + dy * cos
+                Point(rx + start.x, ry + start.y)
+            }
+        }
+
+        /**
+         * assets 内の JSON 設定ファイル（`templates/stroke_template.json` など）から
+         * ストローク辞書データを読み込み・パースして高精度特徴量辞書を構築します。
+         */
+        fun loadDictionariesFromAsset(context: Context, assetPath: String = "templates/stroke_template.json") {
+            val jsonString = try {
+                context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } catch (_: Exception) {
+                null
+            } ?: return
+
+            try {
+                val jsonArray = JSONArray(jsonString)
+                val newAlphabet = mutableListOf<StrokeDictionaryEntry>()
+                val newNumeric = mutableListOf<StrokeDictionaryEntry>()
+                val newPunctuation = mutableListOf<StrokeDictionaryEntry>()
+
+                for (i in 0 until jsonArray.length()) {
+                    val item = jsonArray.optJSONObject(i) ?: continue
+                    val pathSvg = item.optString("path", item.optString("svgPath", ""))
+                    if (pathSvg.isEmpty()) continue
+
+                    val basePath = try {
+                        PathParser.createPathFromPathData(pathSvg)
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    val basePoints = PathSampler.sample(basePath)
+                    if (basePoints.size < 2) continue
+
+                    data class RotationSpec(
+                        val angle: Int,
+                        val aCode: Int,
+                        val nCode: Int,
+                        val pCode: Int
+                    )
+
+                    val specsMap = mutableMapOf<Int, RotationSpec>()
+
+                    if (item.has("rotations")) {
+                        val rotationsArray = item.optJSONArray("rotations") ?: JSONArray()
+                        for (j in 0 until rotationsArray.length()) {
+                            val rotObj = rotationsArray.optJSONObject(j) ?: continue
+                            val angle = rotObj.optInt("angle", 0)
+                            val aStr = if (rotObj.has("a")) rotObj.optString("a") else rotObj.optString("alpha", "")
+                            val nStr = if (rotObj.has("n")) rotObj.optString("n") else rotObj.optString("numeric", "")
+                            val pStr = if (rotObj.has("p")) rotObj.optString("p") else rotObj.optString("punctuation", "")
+
+                            val aCode = parseStrokeCode(aStr)
+                            val nCode = parseStrokeCode(nStr)
+                            val pCode = parseStrokeCode(pStr)
+
+                            specsMap[angle] = RotationSpec(angle, aCode, nCode, pCode)
+                        }
+                    } else {
+                        val aStr = if (item.has("a")) item.optString("a") else item.optString("alpha", "")
+                        val nStr = if (item.has("n")) item.optString("n") else item.optString("numeric", "")
+                        val pStr = if (item.has("p")) item.optString("p") else item.optString("punctuation", "")
+
+                        val aCode = parseStrokeCode(aStr)
+                        val nCode = parseStrokeCode(nStr)
+                        val pCode = parseStrokeCode(pStr)
+
+                        specsMap[0] = RotationSpec(0, aCode, nCode, pCode)
+                    }
+
+                    // 0, 90, 180, 270 度の回転サンプルを追加
+                    for (angleDeg in 0 until 360 step 90) {
+                        val spec = specsMap[angleDeg]
+                        val aCode = spec?.aCode ?: 0
+                        val nCode = spec?.nCode ?: 0
+                        val pCode = spec?.pCode ?: 0
+
+                        if (aCode == 0 && nCode == 0 && pCode == 0) continue
+
+                        val rotatedPoints = rotatePoints(basePoints, angleDeg)
+                        val fv = extractFeatureVector(rotatedPoints) ?: continue
+
+                        val entryA = if (aCode != 0) StrokeDictionaryEntry(aCode, fv, rotatedPoints) else null
+                        val entryN = if (nCode != 0) StrokeDictionaryEntry(nCode, fv, rotatedPoints) else null
+                        val entryP = if (pCode != 0) StrokeDictionaryEntry(pCode, fv, rotatedPoints) else null
+
+                        if (entryA != null) newAlphabet.add(entryA)
+                        if (entryN != null) newNumeric.add(entryN)
+                        if (entryP != null) newPunctuation.add(entryP)
+                    }
+                }
+
+                synchronized(this) {
+                    ALPHABET_DIC.clear()
+                    ALPHABET_DIC.addAll(newAlphabet)
+                    NUMERIC_DIC.clear()
+                    NUMERIC_DIC.addAll(newNumeric)
+                    PUNCTUATION_DIC.clear()
+                    PUNCTUATION_DIC.addAll(newPunctuation)
+                    isLoadedFromAsset = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        private fun initDefaultDictionaries() {
+            // デフォルトフォールバック用の基本ジェスチャ
+            val defaultSources = listOf(
+                Triple('i'.code, '1'.code, "m 6,1 v 10"),
+                Triple(KeyConfig.CODE_SPACE, KeyConfig.CODE_SPACE, "m 1,6 h 10"),
+                Triple(KeyConfig.CODE_BACKSPACE, KeyConfig.CODE_BACKSPACE, "m 11,6 h -10"),
+                Triple(KeyConfig.CODE_ENTER, KeyConfig.CODE_ENTER, "m 10,2 -8,8")
+            )
+            for ((a, n, svg) in defaultSources) {
+                try {
+                    val path = PathParser.createPathFromPathData(svg)
+                    val rawPts = PathSampler.sample(path)
+                    val fv = extractFeatureVector(rawPts) ?: continue
+                    ALPHABET_DIC.add(StrokeDictionaryEntry(a, fv, rawPts))
+                    NUMERIC_DIC.add(StrokeDictionaryEntry(n, fv, rawPts))
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 }

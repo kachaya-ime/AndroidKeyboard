@@ -5,7 +5,6 @@
     <string name="kb_pref_theme_title">キーボードのテーマ</string>
     <string name="kb_pref_haptic_title">キー操作時のバイブレーション</string>
     <string name="kb_pref_haptic_summary">画面キーボードタップ時に触覚フィードバックをおこないます</string>
-    <string name="kb_pref_candidate_font_size_title">候補のフォントサイズ</string>
 
     <string name="kb_pref_height_title">キーボードの高さ</string>
     <string name="kb_pref_align_title">キーボードの寄せ方向</string>

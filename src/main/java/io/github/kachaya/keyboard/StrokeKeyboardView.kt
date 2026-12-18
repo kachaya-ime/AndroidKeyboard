@@ -83,6 +83,7 @@ class StrokeKeyboardView @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
+        Stroke.loadDictionariesFromAsset(context)
         readPrefs()
 
         alphabetStroke = Stroke(Stroke.ALPHABET_DIC)

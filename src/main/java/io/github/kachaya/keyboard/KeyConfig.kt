@@ -68,6 +68,17 @@ data class KeyConfig(
         const val CODE_8_2_8 = 16    // Graffitiでは未定義、左下→右上→左下
         const val CODE_10_4_10 = 17  // Graffitiでは未定義、左上→右下→左上
         const val CODE_ESC = 18
+        const val CODE_MODE_0 = 19
+        const val CODE_MODE_1 = 20
+        const val CODE_MODE_2 = 21
+        const val CODE_MODE_3 = 22
+        const val CODE_MODE_4 = 23
+        const val CODE_MODE_5 = 24
+        const val CODE_MODE_6 = 25
+        const val CODE_MODE_7 = 26
+        const val CODE_MODE_8 = 27
+        const val CODE_MODE_9 = 28
+        const val CODE_MODE_10 = 29
 
         /** ファイル保存用の識別名に変換します */
         fun codeToString(code: Int): String? = when (code) {
@@ -85,6 +96,17 @@ data class KeyConfig(
             CODE_GAP -> "GAP"
             CODE_ABC -> "ABC"
             CODE_ESC -> "ESC"
+            CODE_MODE_0 -> "S0"
+            CODE_MODE_1 -> "S1"
+            CODE_MODE_2 -> "S2"
+            CODE_MODE_3 -> "S3"
+            CODE_MODE_4 -> "S4"
+            CODE_MODE_5 -> "S5"
+            CODE_MODE_6 -> "S6"
+            CODE_MODE_7 -> "S7"
+            CODE_MODE_8 -> "S8"
+            CODE_MODE_9 -> "S9"
+            CODE_MODE_10 -> "S10"
             else -> null
         }
 
@@ -106,6 +128,17 @@ data class KeyConfig(
                 "GAP" -> CODE_GAP
                 "ABC" -> CODE_ABC
                 "ESC", "ESCAPE" -> CODE_ESC
+                "S0", "TO_S0" -> CODE_MODE_0
+                "S1", "TO_S1" -> CODE_MODE_1
+                "S2", "TO_S2" -> CODE_MODE_2
+                "S3", "TO_S3" -> CODE_MODE_3
+                "S4", "TO_S4" -> CODE_MODE_4
+                "S5", "TO_S5" -> CODE_MODE_5
+                "S6", "TO_S6" -> CODE_MODE_6
+                "S7", "TO_S7" -> CODE_MODE_7
+                "S8", "TO_S8" -> CODE_MODE_8
+                "S9", "TO_S9" -> CODE_MODE_9
+                "S10", "TO_S10" -> CODE_MODE_10
                 else -> CODE_NONE
             }
         }
@@ -126,6 +159,7 @@ data class KeyConfig(
             CODE_SYM -> "@!?"
             CODE_GAP -> "Gap"
             CODE_ABC -> "abc"
+            in CODE_MODE_0..CODE_MODE_10 -> "Set ${code - CODE_MODE_0}"
             else -> ""
         }
 

@@ -26,14 +26,6 @@
             android:summary="@string/kb_pref_haptic_summary"
             android:title="@string/kb_pref_haptic_title" />
 
-        <ListPreference
-            android:defaultValue="24"
-            android:entries="@array/kb_candidate_font_sizes"
-            android:entryValues="@array/kb_candidate_font_size_values"
-            android:key="candidate_font_size"
-            android:title="@string/kb_pref_candidate_font_size_title"
-            app:useSimpleSummaryProvider="true" />
-
     </PreferenceCategory>
 
 </PreferenceScreen>

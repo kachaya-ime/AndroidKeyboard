@@ -76,15 +76,19 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         rebuildUnifiedKeys()
     }
 
+    protected var currentModeIndex: Int = 0
+
     override fun updateState(state: KeyboardState) {
         val layoutChanged = isShifted != state.shifted ||
                 isShiftLocked != state.shiftLocked ||
                 isControl != state.control ||
-                isSymbol != state.symbol
+                isSymbol != state.symbol ||
+                currentModeIndex != state.modeIndex
         isShifted = state.shifted
         isShiftLocked = state.shiftLocked
         isControl = state.control
         isSymbol = state.symbol
+        currentModeIndex = state.modeIndex
 
         if (layoutChanged) {
             updateLayout()
@@ -118,7 +122,7 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
                     continue
                 }
 
-                val currentMode = getCurrentQwertyMode()
+                val currentMode = resolveCurrentModeIndex()
                 val initialConfig = KeyConfig(
                     label = spec.getText(currentMode),
                     weight = spec.weight,
@@ -228,25 +232,28 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         updateKeyStates()
     }
 
-    private fun getCurrentQwertyMode(): QwertyMode = when {
-        isControl -> QwertyMode.CTRL
-        isSymbol -> QwertyMode.SYMBOL
-        isShifted -> QwertyMode.SHIFT
-        else -> QwertyMode.NORMAL
+    private fun resolveCurrentModeIndex(): Int {
+        if (currentModeIndex in 0..10 && currentModeIndex > 3) return currentModeIndex
+        return when {
+            isControl -> 3
+            isSymbol -> 2
+            isShifted -> 1
+            else -> currentModeIndex
+        }
     }
 
     /**
      * グリッド配置を一切崩さず、現在のモードに合わせてキーの表示ラベルのみを高速更新します。
      */
     protected fun updateUnifiedKeyLabels() {
-        val mode = getCurrentQwertyMode()
+        val modeIdx = resolveCurrentModeIndex()
         for (i in 0 until childCount) {
             val row = getChildAt(i) as? LinearLayout ?: continue
             for (j in 0 until row.childCount) {
                 val button = row.getChildAt(j) as? Button ?: continue
                 val spec = button.tag as? KeySpec ?: continue
-                val text = spec.getText(mode)
-                val type = spec.getType(mode)
+                val text = spec.getText(modeIdx)
+                val type = spec.getType(modeIdx)
                 val code = mapKeyTypeToCode(type)
                 val config = KeyConfig(label = text, weight = spec.weight, code = code)
                 KeyViewFactory.updateKeyButton(button, config)
@@ -255,9 +262,9 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
     }
 
     private fun dispatchSpecAction(spec: KeySpec) {
-        val mode = getCurrentQwertyMode()
-        val text = spec.getText(mode)
-        val type = spec.getType(mode)
+        val modeIdx = resolveCurrentModeIndex()
+        val text = spec.getText(modeIdx)
+        val type = spec.getType(modeIdx)
         val code = KeyConfigActionMapper.mapKeyTypeToCode(type)
         val config = KeyConfig(label = text, weight = spec.weight, code = code)
         onKeyAction?.invoke(config)
@@ -265,21 +272,24 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
 
     private fun mapKeyTypeToCode(type: KeyType): Int = KeyConfigActionMapper.mapKeyTypeToCode(type)
 
-
-
     /**
-     * Shift/Ctrl/Sym ボタンの選択（ハイライト）状態を最新の内部フラグと同期させます。
+     * Shift/Ctrl/Sym/Mode ボタンの選択（ハイライト）状態を最新の内部フラグと同期させます。
      */
     protected fun updateKeyStates() {
+        val activeMode = resolveCurrentModeIndex()
         for (i in 0 until childCount) {
             val row = getChildAt(i) as? LinearLayout ?: continue
             for (j in 0 until row.childCount) {
                 val button = row.getChildAt(j) as? Button ?: continue
                 val config = button.tag as? KeyConfig ?: continue
-                when (config.code) {
-                    KeyConfig.CODE_SHIFT -> button.isSelected = isShifted
-                    KeyConfig.CODE_CTRL -> button.isSelected = isControl
-                    KeyConfig.CODE_SYM -> button.isSelected = isSymbol
+                when {
+                    config.code == KeyConfig.CODE_SHIFT -> button.isSelected = isShifted
+                    config.code == KeyConfig.CODE_CTRL -> button.isSelected = isControl
+                    config.code == KeyConfig.CODE_SYM -> button.isSelected = isSymbol
+                    config.code in KeyConfig.CODE_MODE_0..KeyConfig.CODE_MODE_10 -> {
+                        val targetMode = config.code - KeyConfig.CODE_MODE_0
+                        button.isSelected = (activeMode == targetMode)
+                    }
                 }
             }
         }

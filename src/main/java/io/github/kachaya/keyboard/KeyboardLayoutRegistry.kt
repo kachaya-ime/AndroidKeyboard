@@ -80,6 +80,33 @@ object KeyboardLayoutRegistry {
         }
     }
 
+    /** Stroke （3ペイン手書き）配列プロバイダ */
+    val strokeProvider: KeyboardLayoutProvider = object : KeyboardLayoutProvider {
+        override val layoutId: String = "stroke"
+        override val displayName: String = "ストローク (手書き)"
+        override val rowCount: Int = 4
+        private var currentView: ThreePaneKeyboardView? = null
+
+        override fun createContainer(context: Context, rowHeight: Int, onAction: (InputEvent) -> Unit): View {
+            val spec = KeyboardLayoutParser.parseThreePaneFromAsset(context, "templates/stroke_layout.json")
+            return ThreePaneKeyboardView(context).apply {
+                this.rowHeight = rowHeight
+                this.layoutSpec = spec
+                this.onKeyAction = { keyConfig ->
+                    val event = KeyConfigActionMapper.map(keyConfig, this)
+                    if (event != null) {
+                        onAction(event)
+                    }
+                }
+                currentView = this
+            }
+        }
+
+        override fun updateState(state: KeyboardState) {
+            currentView?.updateState(state)
+        }
+    }
+
     /** なし（ソフトウェアキーボード非表示）プロバイダ */
     val noneProvider: KeyboardLayoutProvider = object : KeyboardLayoutProvider {
         override val layoutId: String = "none"
@@ -96,6 +123,7 @@ object KeyboardLayoutRegistry {
         "qwerty" to qwertyProvider,
         "tablet" to tabletProvider,
         "niko" to nikoProvider,
+        "stroke" to strokeProvider,
         "symbols" to symbolsProvider,
         "symbol" to symbolsProvider,
         "emoji" to emojiProvider,
@@ -144,6 +172,7 @@ object KeyboardLayoutRegistry {
             qwertyProvider,
             tabletProvider,
             nikoProvider,
+            strokeProvider,
             noneProvider
         )
 

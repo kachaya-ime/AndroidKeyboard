@@ -42,7 +42,18 @@ enum class KeyType {
     NIKO_TOGGLE,     // ニコタッチ濁音/小文字トグルキー (*)
     NIKO_INPUT_STAR, // ニコタッチ *入力キー
     NIKO_INPUT_POUND,// ニコタッチ #入力キー
-    NIKO_SYMBOL_PALETTE; // ニコタッチ記号パレット呼び出しキー (#)
+    NIKO_SYMBOL_PALETTE, // ニコタッチ記号パレット呼び出しキー (#)
+    TO_S0,        // 0セット目 (s0: Normal/Top面) へ切り替え
+    TO_S1,        // 1セット目 (s1: Shift/あ行面) へ切り替え
+    TO_S2,        // 2セット目 (s2: Symbol/か行面) へ切り替え
+    TO_S3,        // 3セット目 (s3: Ctrl/さ行面) へ切り替え
+    TO_S4,        // 4セット目 (s4: た行面) へ切り替え
+    TO_S5,        // 5セット目 (s5: な行面) へ切り替え
+    TO_S6,        // 6セット目 (s6: は行面) へ切り替え
+    TO_S7,        // 7セット目 (s7: ま行面) へ切り替え
+    TO_S8,        // 8セット目 (s8: や行面) へ切り替え
+    TO_S9,        // 9セット目 (s9: ら行面) へ切り替え
+    TO_S10;       // 10セット目 (s10: わ行面) へ切り替え
 
     val isNikoKey: Boolean
         get() = this in NIKO_KEY_0..NIKO_KEY_9

@@ -9,6 +9,8 @@ import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import com.google.android.flexbox.FlexboxLayout
 import kotlin.math.max
 
@@ -29,7 +31,11 @@ class CandidateBarController(
     private val onCandidatePicked: (Int) -> Unit,
     private val onExpansionChanged: () -> Unit,
     private val isFloatingCandidateEnabled: () -> Boolean = { false },
-    private val keyboardTypeProvider: () -> String? = { null }
+    private val keyboardTypeProvider: () -> String? = { null },
+    val statusLayout: View? = null,
+    val tvImeStatus: android.widget.TextView? = null,
+    val btnOpenSettings: Button? = null,
+    private val onOpenSettingsClicked: (() -> Unit)? = null
 ) {
     /** 複数行候補一覧が展開されているかどうか。 */
     var isExpanded: Boolean = false
@@ -53,15 +59,29 @@ class CandidateBarController(
 
     var hapticEnabled: Boolean = false
     var showAnnotation: Boolean = true
-    var keepCandidateBarVisible: Boolean = false
 
     var adjustedCandidateHeight: Int = 0
-    var adjustedCandidateTextSize: Float = 0f
 
     init {
         btnExpandCandidates?.setOnClickListener {
             toggleExpanded()
         }
+        btnOpenSettings?.setOnClickListener {
+            onOpenSettingsClicked?.invoke()
+        }
+        updateExpandButtonIcon(R.drawable.expand_all_24px)
+    }
+
+    private fun updateExpandButtonIcon(resId: Int) {
+        val btn = btnExpandCandidates ?: return
+        btn.text = ""
+        val drawable = ContextCompat.getDrawable(context, resId)?.mutate() ?: return
+        val textColor = ContextCompat.getColor(context, R.color.kb_function_button_fg)
+        DrawableCompat.setTint(drawable, textColor)
+
+        val iconSize = (20f * context.resources.displayMetrics.density).toInt()
+        drawable.setBounds(0, 0, iconSize, iconSize)
+        btn.setCompoundDrawables(drawable, null, null, null)
     }
 
     /**
@@ -91,10 +111,31 @@ class CandidateBarController(
                     }
                 }
             }
-            btnExpandCandidates?.text = "▲"
+            updateExpandButtonIcon(R.drawable.collapse_all_24px)
         } else {
             candidateExpandedScroll?.visibility = GONE
-            btnExpandCandidates?.text = "▼"
+            updateExpandButtonIcon(R.drawable.expand_all_24px)
+        }
+    }
+
+    fun updateStatusText(text: String) {
+        tvImeStatus?.text = text
+    }
+
+    /**
+     * 最上行ツールバーおよび1行候補バーの表示状態を更新します。
+     */
+    fun updateCandidateBarVisibility() {
+        candidateBarLayout?.visibility = VISIBLE
+        candidatesView?.visibility = VISIBLE
+        if (hasCandidates) {
+            btnExpandCandidates?.visibility = VISIBLE
+            btnOpenSettings?.visibility = GONE
+        } else {
+            btnExpandCandidates?.visibility = GONE
+            btnOpenSettings?.visibility = VISIBLE
+            candidateExpandedScroll?.visibility = GONE
+            isExpanded = false
         }
     }
 
@@ -106,6 +147,7 @@ class CandidateBarController(
         candidateExpandedFlexbox?.removeAllViews()
         currentCandidates = emptyList()
         selectedIndex = -1
+        updateCandidateBarVisibility()
     }
 
     private fun onCandidateClicked(index: Int) {
@@ -124,6 +166,7 @@ class CandidateBarController(
      * 現在の候補リストを水平バーと展開領域の両方にレンダリングします。
      */
     private fun renderCurrentCandidates() {
+        updateCandidateBarVisibility()
         val bar = candidatesLayout ?: return
         val flexbox = candidateExpandedFlexbox ?: return
         val colors = CandidateColors.from(context)
@@ -220,31 +263,13 @@ class CandidateBarController(
      * 候補バーを表示します（フローティング候補が有効な場合は非表示に制御）。
      */
     fun showCandidatesView() {
-        if (isFloatingCandidateEnabled()) {
-            candidateBarLayout?.visibility = GONE
-            candidatesView?.visibility = GONE
-            btnExpandCandidates?.visibility = GONE
-            candidateExpandedScroll?.visibility = GONE
-            return
-        }
-        candidateBarLayout?.visibility = VISIBLE
-        candidatesView?.visibility = VISIBLE
-        btnExpandCandidates?.visibility = VISIBLE
+        updateCandidateBarVisibility()
     }
 
     /**
      * 候補バーを非表示（または空状態表示）にします。
      */
     fun hideCandidatesView() {
-        val type = keyboardTypeProvider()
-        val showBarWhenEmpty = keepCandidateBarVisible &&
-                type != "none" &&
-                !isFloatingCandidateEnabled()
-
-        val barVisibility = if (showBarWhenEmpty) VISIBLE else GONE
-        candidateBarLayout?.visibility = barVisibility
-        candidatesView?.visibility = barVisibility
-        btnExpandCandidates?.visibility = GONE
-        candidateExpandedScroll?.visibility = GONE
+        clearCandidates()
     }
 }

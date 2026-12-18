@@ -2,10 +2,10 @@ package io.github.kachaya.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
 import android.util.AttributeSet
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -33,6 +33,10 @@ open class InputView @JvmOverloads constructor(
 
     /** IME ホストとの連携リスナー */
     var listener: InputViewListener? = null
+        set(value) {
+            field = value
+            readPrefs()
+        }
 
     /** 外部からプラグイン可能なレイアウトプロバイダ検索関数 */
     var layoutProviderResolver: (String) -> KeyboardLayoutProvider? = { null }
@@ -48,11 +52,9 @@ open class InputView @JvmOverloads constructor(
 
     protected var hapticEnabled = false
     protected var showAnnotation = true
-    protected var keepCandidateBarVisible = false
 
     protected var adjustedButtonHeight = 0
     protected var adjustedCandidateHeight = 0
-    protected var adjustedCandidateTextSize = 0f
 
     var keyboardType: String? = null
         protected set
@@ -103,7 +105,13 @@ open class InputView @JvmOverloads constructor(
                 updateExpansionState()
             },
             isFloatingCandidateEnabled = { listener?.isFloatingCandidateEnabled() == true },
-            keyboardTypeProvider = { keyboardType }
+            keyboardTypeProvider = { keyboardType },
+            statusLayout = layout.findViewById(R.id.status_layout),
+            tvImeStatus = layout.findViewById(R.id.tv_ime_status),
+            btnOpenSettings = layout.findViewById(R.id.btn_open_settings),
+            onOpenSettingsClicked = {
+                listener?.onInputEvent(InputEvent.Command(InputEvent.CommandType.LAUNCH_SETTINGS))
+            }
         )
         hideCandidatesView()
         readPrefs()
@@ -160,7 +168,6 @@ open class InputView @JvmOverloads constructor(
 
         val haptic = prefs.getBoolean("haptic_feedback", true)
         showAnnotation = prefs.getBoolean("show_annotation", true)
-        keepCandidateBarVisible = prefs.getBoolean("keep_candidate_bar_visible", false)
 
         val config = context.resources.configuration
         val hasHardwareKeyboard = config.keyboard != Configuration.KEYBOARD_NOKEYS &&
@@ -191,7 +198,6 @@ open class InputView @JvmOverloads constructor(
         val heightScale = (prefs.getString("keyboard_height_scale_$type", null)
             ?: prefs.getString("keyboard_height_scale", "1.0"))?.toFloatOrNull() ?: 1.0f
         val candidateHeightScale = prefs.getString("candidate_height_scale", "1.0")?.toFloatOrNull() ?: 1.0f
-        val candidateFontSizeSp = prefs.getString("candidate_font_size", "24")?.toFloatOrNull() ?: 24.0f
         val updatedAt = prefs.getLong(KeyboardLayoutManager.PREF_LAYOUT_UPDATED, 0)
 
         val newStrokeAlign = prefs.getString("stroke_align", "right") ?: "right"
@@ -244,32 +250,21 @@ open class InputView @JvmOverloads constructor(
         val maxAllowedHeight = (availableHeight / 2) / totalRows
         val newAdjustedButtonHeight = defaultButtonHeight.coerceIn(minButtonHeight, max(minButtonHeight, maxAllowedHeight))
 
-        val newAdjustedCandidateTextSize = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_SP,
-            candidateFontSizeSp,
-            resources.displayMetrics
-        )
-        val newAdjustedCandidateHeight = (resources.getDimension(R.dimen.kb_candidate_height) *
-                (candidateFontSizeSp / 24.0f) * candidateHeightScale).toInt()
+        val newAdjustedCandidateHeight = (resources.getDimension(R.dimen.kb_candidate_height) * candidateHeightScale).toInt()
 
         if (adjustedButtonHeight != newAdjustedButtonHeight ||
-            adjustedCandidateHeight != newAdjustedCandidateHeight ||
-            adjustedCandidateTextSize != newAdjustedCandidateTextSize
+            adjustedCandidateHeight != newAdjustedCandidateHeight
         ) {
             adjustedButtonHeight = newAdjustedButtonHeight
             adjustedCandidateHeight = newAdjustedCandidateHeight
-            adjustedCandidateTextSize = newAdjustedCandidateTextSize
             changed = keyboardType != null
         }
 
         candidateBarController.hapticEnabled = haptic
         candidateBarController.showAnnotation = showAnnotation
-        candidateBarController.keepCandidateBarVisible = keepCandidateBarVisible
         candidateBarController.adjustedCandidateHeight = adjustedCandidateHeight
-        candidateBarController.adjustedCandidateTextSize = adjustedCandidateTextSize
 
         candidateBarController.btnExpandCandidates?.apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, adjustedCandidateTextSize)
             if (adjustedCandidateHeight > 0) {
                 minHeight = adjustedCandidateHeight
             }
@@ -358,7 +353,16 @@ open class InputView @JvmOverloads constructor(
         currentKeyboardView?.let { kv ->
             val lp = LayoutParams(LayoutParams.MATCH_PARENT, height)
             val isStroke = targetType == "stroke"
-            if (isStroke) {
+            if (kv is ThreePaneKeyboardView) {
+                val align = when (strokeAlign.lowercase()) {
+                    "left" -> KeyboardAlignment.LEFT
+                    "right" -> KeyboardAlignment.RIGHT
+                    else -> KeyboardAlignment.CENTER
+                }
+                kv.currentAlignment = align
+                lp.width = LayoutParams.MATCH_PARENT
+                lp.height = (min(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * strokeWidthScale).toInt() / 2
+            } else if (isStroke) {
                 val baseSize = min(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
                 val targetWidth = (baseSize * strokeWidthScale).toInt()
                 lp.width = targetWidth
@@ -401,6 +405,8 @@ open class InputView @JvmOverloads constructor(
         lastEditorInfo?.let { doStartInputView(it, true) }
     }
 
+    protected var currentModeIndex: Int = 0
+
     /**
      * キーボードのラベルを現在の状態に合わせて更新します。
      */
@@ -414,10 +420,23 @@ open class InputView @JvmOverloads constructor(
             symbol = isSymbol,
             symbolLocked = isSymbolLocked,
             modeText = this.modeText,
-            modeIconResId = this.modeIconResId
+            modeIconResId = this.modeIconResId,
+            modeIndex = currentModeIndex
         )
         currentKeyboardView?.updateState(state)
         activeLayoutProvider?.updateState(state)
+
+        val displayText = if (this.modeText.isNotEmpty()) {
+            this.modeText
+        } else {
+            when (currentModeIndex) {
+                1 -> "A"
+                2 -> "1"
+                3 -> "Ctrl"
+                else -> "あ"
+            }
+        }
+        candidateBarController.updateStatusText(displayText)
     }
 
     protected open fun resetModifiers() {
@@ -434,6 +453,10 @@ open class InputView @JvmOverloads constructor(
             isControl = false
             changed = true
         }
+        if (currentModeIndex != 0) {
+            currentModeIndex = 0
+            changed = true
+        }
         if (changed) {
             updateKeys()
         }
@@ -441,8 +464,8 @@ open class InputView @JvmOverloads constructor(
 
     protected open fun onClickKey(config: KeyConfig) {
         if (config.code != KeyConfig.CODE_NONE) {
-            when (config.code) {
-                KeyConfig.CODE_SHIFT -> {
+            when {
+                config.code == KeyConfig.CODE_SHIFT -> {
                     when {
                         isShiftLocked -> {
                             isShiftLocked = false
@@ -454,20 +477,22 @@ open class InputView @JvmOverloads constructor(
                     isControl = false
                     isSymbol = false
                     isSymbolLocked = false
+                    currentModeIndex = if (isShifted) 1 else 0
                     updateKeys()
                     return
                 }
 
-                KeyConfig.CODE_CTRL -> {
+                config.code == KeyConfig.CODE_CTRL -> {
                     isControl = !isControl
                     isShifted = isShiftLocked && !isControl
                     isSymbol = false
                     isSymbolLocked = false
+                    currentModeIndex = if (isControl) 3 else 0
                     updateKeys()
                     return
                 }
 
-                KeyConfig.CODE_SYM -> {
+                config.code == KeyConfig.CODE_SYM -> {
                     when {
                         isSymbolLocked -> {
                             isSymbolLocked = false
@@ -478,15 +503,28 @@ open class InputView @JvmOverloads constructor(
                     }
                     isShifted = isShiftLocked && !isSymbol
                     isControl = false
+                    currentModeIndex = if (isSymbol) 2 else 0
                     updateKeys()
                     return
                 }
 
-                KeyConfig.CODE_ABC -> {
+                config.code == KeyConfig.CODE_ABC -> {
                     isSymbol = false
                     isSymbolLocked = false
                     isControl = false
                     isShifted = isShiftLocked
+                    currentModeIndex = 0
+                    updateKeys()
+                    return
+                }
+
+                config.code in KeyConfig.CODE_MODE_0..KeyConfig.CODE_MODE_10 -> {
+                    currentModeIndex = config.code - KeyConfig.CODE_MODE_0
+                    isShifted = (currentModeIndex == 1)
+                    isShiftLocked = false
+                    isSymbol = (currentModeIndex == 2)
+                    isSymbolLocked = false
+                    isControl = (currentModeIndex == 3)
                     updateKeys()
                     return
                 }
@@ -535,7 +573,7 @@ open class InputView @JvmOverloads constructor(
     }
 
     fun hideCandidatesView() {
-        candidateBarController.hideCandidatesView()
+        candidateBarController.clearCandidates()
         updateExpansionState()
     }
 
@@ -563,8 +601,26 @@ open class InputView @JvmOverloads constructor(
         (currentKeyboardView as? StrokeKeyboardView)?.dismissHelp()
     }
 
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "keyboard_type" || key == "keyboard_theme" || key?.startsWith("keyboard_") == true || key?.contains("scale") == true) {
+            readPrefs()
+            val editorInfo = lastEditorInfo ?: EditorInfo()
+            doStartInputView(editorInfo, true)
+            requestLayout()
+            invalidate()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .registerOnSharedPreferenceChangeListener(prefChangeListener)
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .unregisterOnSharedPreferenceChangeListener(prefChangeListener)
         candidatePopupHandler?.hideFullWidthCandidatePopup()
     }
 

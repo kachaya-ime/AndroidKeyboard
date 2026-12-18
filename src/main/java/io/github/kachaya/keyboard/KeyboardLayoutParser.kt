@@ -4,11 +4,12 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-// assets/layouts/*.json または保存された JSON 文字列から画面キーボード定義をパース・シリアライズするユーティリティクラス。
+// assets/templates/*.json または保存された JSON 文字列から画面キーボード定義をパース・シリアライズするユーティリティクラス。
 // KeySpec の 2次元配列（行×キー）と JSON との相互変換を提供します。
 object KeyboardLayoutParser {
 
     private val cache = mutableMapOf<String, List<List<KeySpec>>>()
+    private val threePaneCache = mutableMapOf<String, ThreePaneLayoutSpec>()
 
     fun parseFromAsset(context: Context, assetPath: String): List<List<KeySpec>> {
         cache[assetPath]?.let { return it }
@@ -26,6 +27,67 @@ object KeyboardLayoutParser {
         return parsed
     }
 
+    fun parseThreePaneFromAsset(context: Context, assetPath: String): ThreePaneLayoutSpec? {
+        threePaneCache[assetPath]?.let { return it }
+
+        val jsonString = try {
+            context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            return null
+        }
+
+        val parsed = parseThreePane(context, jsonString)
+        if (parsed != null) {
+            threePaneCache[assetPath] = parsed
+        }
+        return parsed
+    }
+
+    fun parseThreePane(context: Context, jsonString: String): ThreePaneLayoutSpec? {
+        val root = try {
+            JSONObject(jsonString)
+        } catch (_: Exception) {
+            return null
+        }
+
+        val name = root.optString("name", "ThreePaneLayout")
+        val alignStr = root.optString("defaultAlignment", "CENTER").uppercase()
+        val defaultAlignment = try {
+            KeyboardAlignment.valueOf(alignStr)
+        } catch (_: Exception) {
+            KeyboardAlignment.CENTER
+        }
+
+        val leftObj = root.optJSONObject("leftPanel")
+        val leftPane = if (leftObj != null) {
+            val weight = leftObj.optDouble("weight", 1.5).toFloat()
+            val rows = leftObj.optJSONArray("rows")?.let { parseRows(context, it) } ?: emptyList()
+            PaneSpec(weight, rows)
+        } else PaneSpec()
+
+        val centerObj = root.optJSONObject("centerView")
+        val centerPane = if (centerObj != null) {
+            val type = centerObj.optString("type", "STROKE_VIEW")
+            val weight = centerObj.optDouble("weight", 4.0).toFloat()
+            CenterPaneSpec(type, weight)
+        } else CenterPaneSpec()
+
+        val rightObj = root.optJSONObject("rightPanel")
+        val rightPane = if (rightObj != null) {
+            val weight = rightObj.optDouble("weight", 1.5).toFloat()
+            val rows = rightObj.optJSONArray("rows")?.let { parseRows(context, it) } ?: emptyList()
+            PaneSpec(weight, rows)
+        } else PaneSpec()
+
+        return ThreePaneLayoutSpec(
+            name = name,
+            defaultAlignment = defaultAlignment,
+            leftPanel = leftPane,
+            centerView = centerPane,
+            rightPanel = rightPane
+        )
+    }
+
     fun parse(context: Context, jsonString: String): List<List<KeySpec>> {
         val root = try {
             JSONObject(jsonString)
@@ -34,6 +96,10 @@ object KeyboardLayoutParser {
         }
 
         val rowsArray = root.optJSONArray("rows") ?: return emptyList()
+        return parseRows(context, rowsArray)
+    }
+
+    private fun parseRows(context: Context, rowsArray: JSONArray): List<List<KeySpec>> {
         val result = mutableListOf<List<KeySpec>>()
 
         for (i in 0 until rowsArray.length()) {
@@ -74,6 +140,18 @@ object KeyboardLayoutParser {
                     0
                 }
 
+                val modesTextMap = mutableMapOf<Int, String>()
+                val modesTypeMap = mutableMapOf<Int, KeyType>()
+
+                for (m in 0..10) {
+                    if (keyObj.has("s$m")) {
+                        modesTextMap[m] = keyObj.optString("s$m")
+                    }
+                    if (keyObj.has("s${m}Type")) {
+                        modesTypeMap[m] = parseKeyType(keyObj.optString("s${m}Type"))
+                    }
+                }
+
                 val keySpec = KeySpec(
                     normalText = normalText,
                     shiftText = shiftText,
@@ -86,7 +164,9 @@ object KeyboardLayoutParser {
                     weight = weight,
                     textSize = textSize,
                     repeatable = repeatable,
-                    drawableResId = drawableResId
+                    drawableResId = drawableResId,
+                    modesText = modesTextMap,
+                    modesType = modesTypeMap
                 )
                 rowSpecs.add(keySpec)
             }

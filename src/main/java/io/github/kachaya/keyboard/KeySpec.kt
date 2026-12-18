@@ -24,7 +24,9 @@ data class KeySpec(
     val weight: Float = 1f,
     val textSize: Float = 22f,
     val repeatable: Boolean = false,
-    val drawableResId: Int = 0
+    val drawableResId: Int = 0,
+    val modesText: Map<Int, String> = emptyMap(),
+    val modesType: Map<Int, KeyType> = emptyMap()
 ) {
     constructor(
         text: String,
@@ -104,25 +106,36 @@ data class KeySpec(
         )
     }
 
-    fun getType(mode: QwertyMode): KeyType = when (mode) {
-        QwertyMode.NORMAL -> normalType
-        QwertyMode.SHIFT -> shiftType
-        QwertyMode.SYMBOL -> symbolType
-        QwertyMode.CTRL -> ctrlType
+    fun getType(mode: QwertyMode): KeyType = getType(mode.ordinal)
+
+    fun getType(modeIndex: Int): KeyType {
+        modesType[modeIndex]?.let { return it }
+        return when (modeIndex) {
+            0 -> normalType
+            1 -> shiftType
+            2 -> symbolType
+            3 -> ctrlType
+            else -> normalType
+        }
     }
 
-    fun getText(mode: QwertyMode): String = when (mode) {
-        QwertyMode.NORMAL -> normalText
-        QwertyMode.SHIFT -> {
-            if (shiftType != KeyType.CHARACTER || normalType != KeyType.CHARACTER) {
-                if (shiftText == normalText.uppercase()) normalText else shiftText
-            } else {
-                shiftText
-            }
-        }
+    fun getText(mode: QwertyMode): String = getText(mode.ordinal)
 
-        QwertyMode.SYMBOL -> symbolText
-        QwertyMode.CTRL -> ctrlText
+    fun getText(modeIndex: Int): String {
+        modesText[modeIndex]?.let { return it }
+        return when (modeIndex) {
+            0 -> normalText
+            1 -> {
+                if (shiftType != KeyType.CHARACTER || normalType != KeyType.CHARACTER) {
+                    if (shiftText == normalText.uppercase()) normalText else shiftText
+                } else {
+                    shiftText
+                }
+            }
+            2 -> symbolText
+            3 -> ctrlText
+            else -> normalText
+        }
     }
 
     /**
