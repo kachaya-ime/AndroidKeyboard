@@ -51,6 +51,7 @@ open class InputView @JvmOverloads constructor(
         protected set
 
     protected var hapticEnabled = false
+    protected var soundEnabled = true
     protected var showAnnotation = true
 
     protected var adjustedButtonHeight = 0
@@ -67,7 +68,8 @@ open class InputView @JvmOverloads constructor(
     protected var isShifted = false
     protected var isShiftLocked = false
     protected var isControl = false
-    protected var isSymbol = false
+    var isSymbol = false
+        protected set
     protected var isSymbolLocked = false
     protected var modeText = ""
     protected var modeIconResId = 0
@@ -84,6 +86,36 @@ open class InputView @JvmOverloads constructor(
     /** 絵文字ピッカーが表示中かどうか。 */
     val isEmojiPickerShowing: Boolean
         get() = currentKeyboardView is EmojiKeyboardView
+
+    protected val floatingCandidateOverlayDelegate = lazy {
+        FloatingCandidateOverlay(
+            context = context,
+            dpToPx = { dp -> (dp * resources.displayMetrics.density).toInt() },
+            getThemeColors = { CandidateColors.from(context) },
+            getAnchorView = { this },
+            getInputView = { this },
+            isHardKeyboardConnected = { listener?.hasHardwareKeyboardConnected() == true },
+            isShowFloatingWindowEnabled = { listener?.isFloatingCandidateEnabled() == true },
+            isShowFloatingWindowOnSoftKeyboardEnabled = { listener?.isFloatingCandidateEnabled() == true }
+        )
+    }
+
+    /** フローティング変換候補表示用オーバーレイ */
+    val floatingCandidateOverlay: FloatingCandidateOverlay
+        get() = floatingCandidateOverlayDelegate.value
+
+    protected val floatingTooltipOverlayDelegate = lazy {
+        FloatingTooltipOverlay(
+            context = context,
+            getThemeColors = { CandidateColors.from(context) },
+            getAnchorView = { this },
+            getInputView = { this }
+        )
+    }
+
+    /** ツールチップ表示制御用オーバーレイ */
+    val floatingTooltipOverlay: FloatingTooltipOverlay
+        get() = floatingTooltipOverlayDelegate.value
 
     init {
         orientation = VERTICAL
@@ -166,8 +198,10 @@ open class InputView @JvmOverloads constructor(
     open fun readPrefs() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 
-        val haptic = prefs.getBoolean("haptic_feedback", true)
-        showAnnotation = prefs.getBoolean("show_annotation", true)
+        val keys = KeyboardPrefKeys.current
+        val haptic = prefs.getBoolean(keys.hapticFeedback, true)
+        val sound = prefs.getBoolean(keys.soundFeedback, true)
+        showAnnotation = prefs.getBoolean(keys.showAnnotation, true)
 
         val config = context.resources.configuration
         val hasHardwareKeyboard = config.keyboard != Configuration.KEYBOARD_NOKEYS &&
@@ -175,16 +209,21 @@ open class InputView @JvmOverloads constructor(
                 config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
 
         val isPhysical = listener?.hasHardwareKeyboardConnected() ?: hasHardwareKeyboard
-        val showSymbolBar = prefs.getBoolean("physical_keyboard_show_symbol_bar", true)
+        val isIntegrated = listener?.isIntegratedHardKeyboardConnected() ?: false
+        val physicalLayout = prefs.getString(keys.physicalKeyboardLayout, "jis109") ?: "jis109"
+        val showSymbolBar = prefs.getBoolean(keys.physicalKeyboardShowSymbolBar, true)
         val type = if (isPhysical) {
-            if (showSymbolBar) "symbols" else "none"
+            when {
+                physicalLayout == "builtin" || isIntegrated -> if (showSymbolBar) "builtin" else "none"
+                showSymbolBar -> "symbols"
+                else -> "none"
+            }
         } else {
-            val prefType = prefs.getString("keyboard_type", "qwerty") ?: "qwerty"
-            val normalizedType = if (prefType == "graffiti") "stroke" else prefType
-            if ("symbols" == normalizedType && !showSymbolBar) {
+            val prefType = prefs.getString(keys.keyboardType, "qwerty") ?: "qwerty"
+            if ("symbols" == prefType && !showSymbolBar) {
                 "none"
             } else {
-                normalizedType
+                prefType
             }
         }
 
@@ -193,15 +232,15 @@ open class InputView @JvmOverloads constructor(
         val prevStrokeWidthScale = strokeWidthScale
         val prevTabletWidthScale = tabletWidthScale
 
-        val newStrokeWidthScale = prefs.getString("stroke_width_scale", "1.0")?.toFloatOrNull() ?: 1.0f
-        val newTabletWidthScale = prefs.getString("tablet_width_scale", "1.0")?.toFloatOrNull() ?: 1.0f
-        val heightScale = (prefs.getString("keyboard_height_scale_$type", null)
-            ?: prefs.getString("keyboard_height_scale", "1.0"))?.toFloatOrNull() ?: 1.0f
-        val candidateHeightScale = prefs.getString("candidate_height_scale", "1.0")?.toFloatOrNull() ?: 1.0f
+        val newStrokeWidthScale = prefs.getString(keys.strokeWidthScale, "1.0")?.toFloatOrNull() ?: 1.0f
+        val newTabletWidthScale = prefs.getString(keys.tabletWidthScale, "1.0")?.toFloatOrNull() ?: 1.0f
+        val heightScale = (prefs.getString("${keys.keyboardHeightScale}_$type", null)
+            ?: prefs.getString(keys.keyboardHeightScale, "1.0"))?.toFloatOrNull() ?: 1.0f
+        val candidateHeightScale = prefs.getString(keys.candidateHeightScale, "1.0")?.toFloatOrNull() ?: 1.0f
         val updatedAt = prefs.getLong(KeyboardLayoutManager.PREF_LAYOUT_UPDATED, 0)
 
-        val newStrokeAlign = prefs.getString("stroke_align", "right") ?: "right"
-        val newTabletAlign = prefs.getString("tablet_align", "right") ?: "right"
+        val newStrokeAlign = prefs.getString(keys.strokeAlign, "right") ?: "right"
+        val newTabletAlign = prefs.getString(keys.tabletAlign, "right") ?: "right"
 
         var changed = keyboardType == null ||
                 type != keyboardType ||
@@ -216,6 +255,7 @@ open class InputView @JvmOverloads constructor(
         strokeWidthScale = newStrokeWidthScale
         tabletWidthScale = newTabletWidthScale
         hapticEnabled = haptic
+        soundEnabled = sound
         keyboardType = type
         layoutUpdatedAt = updatedAt
 
@@ -261,6 +301,7 @@ open class InputView @JvmOverloads constructor(
         }
 
         candidateBarController.hapticEnabled = haptic
+        candidateBarController.soundEnabled = sound
         candidateBarController.showAnnotation = showAnnotation
         candidateBarController.adjustedCandidateHeight = adjustedCandidateHeight
 
@@ -421,7 +462,8 @@ open class InputView @JvmOverloads constructor(
             symbolLocked = isSymbolLocked,
             modeText = this.modeText,
             modeIconResId = this.modeIconResId,
-            modeIndex = currentModeIndex
+            modeIndex = currentModeIndex,
+            editorInfo = lastEditorInfo
         )
         currentKeyboardView?.updateState(state)
         activeLayoutProvider?.updateState(state)
@@ -563,9 +605,15 @@ open class InputView @JvmOverloads constructor(
 
     fun setCandidates(candidates: List<String>?) = candidateBarController.setCandidates(candidates)
 
-    fun setCandidateItems(candidates: List<CandidateItem>?) = candidateBarController.setCandidateItems(candidates)
+    fun setCandidateItems(candidates: List<CandidateItem>?) {
+        candidateBarController.setCandidateItems(candidates)
+        updateFloatingCandidates(candidates)
+    }
 
-    fun selectCandidate(index: Int) = candidateBarController.selectCandidate(index)
+    fun selectCandidate(index: Int) {
+        candidateBarController.selectCandidate(index)
+        floatingCandidateOverlay.scrollToSelectedCandidate(index)
+    }
 
     fun showCandidatesView() {
         candidateBarController.showCandidatesView()
@@ -575,14 +623,168 @@ open class InputView @JvmOverloads constructor(
     fun hideCandidatesView() {
         candidateBarController.clearCandidates()
         updateExpansionState()
+        if (floatingCandidateOverlayDelegate.isInitialized()) {
+            floatingCandidateOverlay.dismiss()
+        }
     }
 
     fun hideFloatingCandidates() {
         candidatePopupHandler?.hideFloatingCandidates()
+        if (floatingCandidateOverlayDelegate.isInitialized()) {
+            floatingCandidateOverlay.dismiss()
+        }
     }
 
     fun hideFullWidthCandidatePopup() {
         candidatePopupHandler?.hideFullWidthCandidatePopup()
+    }
+
+    /**
+     * フローティング変換候補オーバーレイを最新の候補リストおよびカーソル位置で更新します。
+     */
+    fun updateFloatingCandidates(candidates: List<CandidateItem>?) {
+        val isPhysical = listener?.hasHardwareKeyboardConnected() ?: false
+        val isFloatingEnabled = isPhysical || (listener?.isFloatingCandidateEnabled() ?: false)
+
+        if (isFloatingEnabled && candidates != null && candidates.isNotEmpty()) {
+            val flowLayout = floatingCandidateOverlay.getOrCreateCandidateFlowLayout()
+            CandidateRenderer.render(
+                container = flowLayout,
+                candidates = candidates,
+                selectedIndex = candidateBarController.selectedIndex,
+                colors = CandidateColors.from(context),
+                isSingleRowBar = false,
+                dpToPx = { dp -> (dp * resources.displayMetrics.density).toInt() },
+                showAnnotation = showAnnotation,
+                onItemClick = { index, _ ->
+                    listener?.onCandidatePicked(index)
+                    if (floatingCandidateOverlayDelegate.isInitialized()) {
+                        floatingCandidateOverlay.dismiss()
+                    }
+                }
+            )
+            val cX = if (!cursorX.isNaN()) cursorX else (listener?.cursorX ?: Float.NaN)
+            val cBottom = if (!cursorYBottom.isNaN()) cursorYBottom else (listener?.cursorBottom ?: Float.NaN)
+            val cTop = if (!cursorYTop.isNaN()) cursorYTop else (listener?.cursorTop ?: Float.NaN)
+            val valid = isCursorAnchorValid || (listener?.isCursorAnchorValid == true)
+
+            floatingCandidateOverlay.updateOverlay(
+                selectedIndex = candidateBarController.selectedIndex,
+                isCursorAnchorValid = valid,
+                cursorX = cX,
+                cursorYBottom = cBottom,
+                cursorYTop = cTop
+            )
+        } else {
+            if (floatingCandidateOverlayDelegate.isInitialized()) {
+                floatingCandidateOverlay.dismiss()
+            }
+        }
+    }
+
+    /** 最新のカーソル／カレット座標情報 */
+    var isCursorAnchorValid: Boolean = false
+        protected set
+    var cursorX: Float = Float.NaN
+        protected set
+    var cursorYBottom: Float = Float.NaN
+        protected set
+    var cursorYTop: Float = Float.NaN
+        protected set
+
+    /**
+     * IME サービス（InputMethodService 等）から通知された最新のカーソル位置情報を更新します。
+     *
+     * @param isValid カーソル位置情報が有効かどうか
+     * @param x カーソルの画面上の X 座標
+     * @param yBottom カーソルの画面上の Y 座標下端
+     * @param yTop カーソルの画面上の Y 座標上端
+     */
+    fun updateCursorPosition(
+        isValid: Boolean,
+        x: Float = Float.NaN,
+        yBottom: Float = Float.NaN,
+        yTop: Float = Float.NaN
+    ) {
+        isCursorAnchorValid = isValid
+        cursorX = x
+        cursorYBottom = yBottom
+        cursorYTop = yTop
+    }
+
+    /**
+     * Android の [android.view.inputmethod.CursorAnchorInfo] から画面上の座標を自動計算して更新するヘルパーメソッドです。
+     * [android.view.inputmethod.InputMethodService.onUpdateCursorAnchorInfo] 内で直接呼び出せます。
+     */
+    fun updateCursorAnchorInfo(info: android.view.inputmethod.CursorAnchorInfo?) {
+        if (info == null) {
+            updateCursorPosition(false)
+            return
+        }
+        val matrix = info.matrix
+        var horizontal = info.insertionMarkerHorizontal
+        var top = info.insertionMarkerTop
+        var bottom = info.insertionMarkerBottom
+
+        val composingStart = info.composingTextStart
+        if (composingStart >= 0) {
+            val bounds = info.getCharacterBounds(composingStart)
+            if (bounds != null) {
+                if (horizontal.isNaN()) horizontal = bounds.left
+                if (top.isNaN()) top = bounds.top
+                if (bottom.isNaN()) bottom = bounds.bottom
+            }
+        }
+
+        if (!horizontal.isNaN() && !bottom.isNaN()) {
+            val ptsBottom = floatArrayOf(horizontal, bottom)
+            val ptsTop = floatArrayOf(horizontal, if (!top.isNaN()) top else bottom)
+            matrix.mapPoints(ptsBottom)
+            matrix.mapPoints(ptsTop)
+
+            updateCursorPosition(
+                isValid = true,
+                x = ptsBottom[0],
+                yBottom = ptsBottom[1],
+                yTop = ptsTop[1]
+            )
+        } else {
+            updateCursorPosition(false)
+        }
+    }
+
+    /**
+     * カーソル位置または InputView 上部に任意のツールチップメッセージを一時表示します。
+     *
+     * IME サービス側から表示したいメッセージ（例: "かな", "英数", "Shift Lock" など）を指定します。
+     * 描画・位置合わせ・オートディスミス管理は [FloatingTooltipOverlay] が担当します。
+     *
+     * @param message 表示するテキスト
+     * @param autoDismissDelayMs 自動消去までの時間（ミリ秒、デフォルト: 1000ms）
+     */
+    fun showTooltip(message: String, autoDismissDelayMs: Long = 1000L) {
+        val valid = isCursorAnchorValid || (listener?.isCursorAnchorValid == true)
+        val cX = if (!cursorX.isNaN()) cursorX else (listener?.cursorX ?: Float.NaN)
+        val cBottom = if (!cursorYBottom.isNaN()) cursorYBottom else (listener?.cursorBottom ?: Float.NaN)
+        val cTop = if (!cursorYTop.isNaN()) cursorYTop else (listener?.cursorTop ?: Float.NaN)
+
+        floatingTooltipOverlay.showTooltip(
+            message = message,
+            isCursorAnchorValid = valid,
+            cursorX = cX,
+            cursorYBottom = cBottom,
+            cursorYTop = cTop,
+            autoDismissDelayMs = autoDismissDelayMs
+        )
+    }
+
+    /**
+     * 表示中のツールチップを消去します。
+     */
+    fun dismissTooltip() {
+        if (floatingTooltipOverlayDelegate.isInitialized()) {
+            floatingTooltipOverlay.dismiss()
+        }
     }
 
     /**
@@ -622,6 +824,10 @@ open class InputView @JvmOverloads constructor(
         PreferenceManager.getDefaultSharedPreferences(context)
             .unregisterOnSharedPreferenceChangeListener(prefChangeListener)
         candidatePopupHandler?.hideFullWidthCandidatePopup()
+        if (floatingCandidateOverlayDelegate.isInitialized()) {
+            floatingCandidateOverlay.dismiss()
+        }
+        dismissTooltip()
     }
 
     fun updateCandidatePopupPosition() {
@@ -641,6 +847,48 @@ open class InputView @JvmOverloads constructor(
      */
     fun toggleCandidateExpand() {
         candidateBarController.toggleExpanded()
+    }
+
+    /**
+     * 展開中の候補一覧を折りたたみます。
+     */
+    fun collapseCandidates() {
+        candidateBarController.collapse()
+    }
+
+    /**
+     * 候補バー（および展開候補）の選択インデックスを更新します。
+     */
+    fun setSelectedCandidateIndex(index: Int) {
+        candidateBarController.selectCandidate(index)
+    }
+
+    /**
+     * 絵文字ピッカー表示中の選択位置を移動します。
+     */
+    fun navigateEmoji(dRow: Int, dCol: Int) {
+        (currentKeyboardView as? EmojiKeyboardView)?.navigateSelection(dRow, dCol)
+    }
+
+    /**
+     * 絵文字ピッカー表示中のカテゴリを前後に切り替えます。
+     */
+    fun navigateEmojiCategory(delta: Int) {
+        (currentKeyboardView as? EmojiKeyboardView)?.navigateCategory(delta)
+    }
+
+    /**
+     * 絵文字ピッカーで現在選択中の絵文字を確定します。
+     */
+    fun commitSelectedEmoji(): Boolean {
+        return (currentKeyboardView as? EmojiKeyboardView)?.commitSelectedEmoji() == true
+    }
+
+    /**
+     * 絵文字ピッカーを閉じます。
+     */
+    fun closeEmojiPicker() {
+        (currentKeyboardView as? EmojiKeyboardView)?.onClose?.invoke()
     }
 
     /**

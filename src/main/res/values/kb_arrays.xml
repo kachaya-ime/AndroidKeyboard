@@ -51,4 +51,15 @@
         <item>0.6</item>
         <item>0.5</item>
     </string-array>
+
+    <string-array name="kb_physical_keyboard_layouts">
+        <item>JIS 109 キーボード (標準)</item>
+        <item>標準 US キーボード (補正なし)</item>
+        <item>物理キーボード一体型（内蔵）端末</item>
+    </string-array>
+    <string-array name="kb_physical_keyboard_layout_values">
+        <item>jis109</item>
+        <item>us</item>
+        <item>builtin</item>
+    </string-array>
 </resources>

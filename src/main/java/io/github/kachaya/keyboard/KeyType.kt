@@ -53,7 +53,12 @@ enum class KeyType {
     TO_S7,        // 7セット目 (s7: ま行面) へ切り替え
     TO_S8,        // 8セット目 (s8: や行面) へ切り替え
     TO_S9,        // 9セット目 (s9: ら行面) へ切り替え
-    TO_S10;       // 10セット目 (s10: わ行面) へ切り替え
+    TO_S10,       // 10セット目 (s10: わ行面) へ切り替え
+    TO_S11,       // 11セット目 (s11: 数字専用面等) へ切り替え
+    TO_S12,
+    TO_S13,
+    TO_S14,
+    TO_S15;
 
     val isNikoKey: Boolean
         get() = this in NIKO_KEY_0..NIKO_KEY_9

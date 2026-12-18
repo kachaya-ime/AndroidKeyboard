@@ -51,6 +51,25 @@ object KeyboardLayoutRegistry {
         }
     }
 
+    /** 物理キーボード一体型（内蔵）端末用プロバイダ */
+    val builtinProvider: KeyboardLayoutProvider = object : KeyboardLayoutProvider {
+        override val layoutId: String = "builtin"
+        override val displayName: String = "物理キーボード一体型"
+        override val rowCount: Int = 2
+        private var currentView: BaseLayoutKeyboardView.Builtin? = null
+
+        override fun createContainer(context: Context, rowHeight: Int, onAction: (InputEvent) -> Unit): View {
+            return BaseLayoutKeyboardView.Builtin(context).apply {
+                this.rowHeight = rowHeight
+                currentView = this
+            }
+        }
+
+        override fun updateState(state: KeyboardState) {
+            currentView?.updateState(state)
+        }
+    }
+
     /** ニコタッチ（12キー・2タッチ）配列プロバイダ */
     val nikoProvider: KeyboardLayoutProvider = KeyboardLayoutNiko
 
@@ -122,10 +141,10 @@ object KeyboardLayoutRegistry {
     private val builtInProviders: Map<String, KeyboardLayoutProvider> = mapOf(
         "qwerty" to qwertyProvider,
         "tablet" to tabletProvider,
+        "builtin" to builtinProvider,
         "niko" to nikoProvider,
         "stroke" to strokeProvider,
         "symbols" to symbolsProvider,
-        "symbol" to symbolsProvider,
         "emoji" to emojiProvider,
         "none" to noneProvider
     )
@@ -171,6 +190,7 @@ object KeyboardLayoutRegistry {
             symbolsProvider,
             qwertyProvider,
             tabletProvider,
+            builtinProvider,
             nikoProvider,
             strokeProvider,
             noneProvider

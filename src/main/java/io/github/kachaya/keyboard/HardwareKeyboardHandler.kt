@@ -12,6 +12,9 @@ class HardwareKeyboardHandler(
     /** SandS (Space and Shift) 機能を有効にするかどうか */
     var isSandSEnabled: Boolean = false,
 
+    /** 物理キーボード配列（"jis109", "us", "builtin" 等） */
+    var physicalKeyboardLayout: String = "jis109",
+
     /**
      * IME 固有の先行キーインターセプター。
      * 英語/日本語切り替えキーや特殊キーなど、汎用変換の前に処理したい [InputEvent] を返します。

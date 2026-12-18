@@ -1,13 +1,10 @@
 package io.github.kachaya.keyboard
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.ImageButton
 import kotlin.math.max
 
@@ -34,8 +31,8 @@ class SymbolKeyboardView @JvmOverloads constructor(
     /** 現在、2つ目の記号セットを表示中かどうか。 */
     private var isAlternativeSymbols: Boolean = false
 
-    /** 表示中の記号ボタンのリスト。 */
-    private val symbolButtons = mutableListOf<Button>()
+    /** 単一 Canvas 描画の記号バー本体。 */
+    private val gridView: KeyGridCanvasView
 
     /** レイアウト（セット）を切り替えるためのトグルボタン。 */
     private val toggleKeyboardButton: ImageButton
@@ -43,9 +40,18 @@ class SymbolKeyboardView @JvmOverloads constructor(
     init {
         orientation = HORIZONTAL
 
+        gridView = KeyGridCanvasView(context).apply {
+            onKeyDown = { _, _ ->
+                performKeyFeedback(this, KeyFeedbackHelper.FeedbackType.STANDARD)
+            }
+            onKeyUp = { key, _, _ ->
+                (key?.tag as? KeyConfig)?.let { onKeyAction?.invoke(it) }
+            }
+        }
+
         toggleKeyboardButton = ImageButton(ContextThemeWrapper(context, R.style.KbFunctionButton), null, 0).apply {
             setOnClickListener(::onClickToggleKeyboardButton)
-            setImageResource(R.drawable.cycle_24px)
+            setImageResource(R.drawable.kb_cycle_24px)
         }
 
         readPrefs()
@@ -57,6 +63,7 @@ class SymbolKeyboardView @JvmOverloads constructor(
      */
     override fun readPrefs() {
         super.readPrefs()
+        gridView.refreshPalette()
 
         val symLayout = KeyConfig.layoutFromAnyString(
             KeyboardLayoutManager.loadLayout(
@@ -69,7 +76,7 @@ class SymbolKeyboardView @JvmOverloads constructor(
         symbolsSecondary = symLayout.getOrNull(1)?.toList() ?: emptyList()
         maxButtonCount = max(symbolsPrimary.size, symbolsSecondary.size)
 
-        if (symbolButtons.isNotEmpty()) {
+        if (childCount > 0) {
             buildKeyboard()
         }
     }
@@ -84,55 +91,52 @@ class SymbolKeyboardView @JvmOverloads constructor(
     }
 
     /**
-     * 現在の定義に基づいてボタンを生成し、記号バーを構築します。
+     * 現在の定義に基づいて記号バーを構築します。
      */
-    @SuppressLint("ClickableViewAccessibility")
     private fun buildKeyboard() {
         removeAllViews()
-        symbolButtons.clear()
 
-        val lp = LayoutParams(0, LayoutParams.MATCH_PARENT, 1.0f)
-
-        repeat(maxButtonCount) {
-            val button = KeyViewFactory.createKeyButton(context, KeyConfig("")).apply {
-                setOnTouchListener { v, event ->
-                    if (event.action == MotionEvent.ACTION_DOWN) {
-                        performHapticFeedback(v)
-                    }
-                    false
-                }
-                setOnClickListener { v ->
-                    (v.tag as? KeyConfig)?.let { onKeyAction?.invoke(it) }
-                }
-            }
-            addView(button, lp)
-            symbolButtons.add(button)
+        if (maxButtonCount > 0) {
+            (gridView.parent as? ViewGroup)?.removeView(gridView)
+            addView(gridView, LayoutParams(0, LayoutParams.MATCH_PARENT, maxButtonCount.toFloat()))
         }
 
         (toggleKeyboardButton.parent as? ViewGroup)?.removeView(toggleKeyboardButton)
-        addView(toggleKeyboardButton, lp)
+        addView(toggleKeyboardButton, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.0f))
 
         updateSymbolButtons()
     }
 
     /**
-     * 選択されている記号セットのラベルおよびスタイル（機能キーか文字キーか）をボタンに反映させます。
+     * 選択されている記号セットのラベルおよびスタイルを CanvasKey に反映させます。
      */
     private fun updateSymbolButtons() {
         val currentSet = if (isAlternativeSymbols) symbolsSecondary else symbolsPrimary
-        symbolButtons.forEachIndexed { index, button ->
+        val row = (0 until maxButtonCount).map { index ->
             val config = currentSet.getOrNull(index)
-            KeyViewFactory.updateKeyButton(button, config)
-            button.isEnabled = config != null
-            button.isClickable = config != null
+            if (config == null) {
+                CanvasKey(weight = 1.0f, isEnabled = false, label = "", tag = null)
+            } else {
+                val isFunctional = config.code != KeyConfig.CODE_NONE
+                val iconRes = KeyIconResolver.getDrawableResId(config.code)
+                CanvasKey(
+                    weight = 1.0f,
+                    isEnabled = true,
+                    label = if (iconRes != 0) "" else config.label,
+                    iconResId = iconRes,
+                    backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL,
+                    tag = config
+                )
+            }
         }
+        gridView.setRows(if (row.isEmpty()) emptyList() else listOf(row))
     }
 
     /**
      * トグルボタン押下時の処理。記号セットを切り替えます。
      */
     private fun onClickToggleKeyboardButton(v: View) {
-        performHapticFeedback(v)
+        performKeyFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
         isAlternativeSymbols = !isAlternativeSymbols
         updateSymbolButtons()
     }

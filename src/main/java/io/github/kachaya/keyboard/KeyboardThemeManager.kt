@@ -12,7 +12,7 @@ object KeyboardThemeManager {
 
     /**
      * SharedPreferences のテーマ設定キー名。
-     * デフォルトは "keyboard_theme"（SKK用）。JapaneseIME では "pref_keyboard_theme" を設定可能。
+     * デフォルトは "keyboard_theme"。ホスト IME 側で独自のキー名（例: "pref_keyboard_theme"）に変更可能。
      */
     var prefKey: String = "keyboard_theme"
 

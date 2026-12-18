@@ -9,7 +9,7 @@ import java.io.IOException
  * デフォルトのレイアウト設定プロバイダ実装。
  */
 object DefaultKeyboardLayoutConfig : KeyboardLayoutConfig {
-    override fun getManagedLayoutKeys(): List<String> = listOf("qwerty", "tablet")
+    override fun getManagedLayoutKeys(): List<String> = listOf("qwerty", "tablet", "niko")
     override fun loadDefaultLayout(context: Context, layoutId: String): List<List<KeySpec>> {
         return KeyboardLayoutParser.parseFromAsset(context, "templates/${layoutId}_layout.json")
     }

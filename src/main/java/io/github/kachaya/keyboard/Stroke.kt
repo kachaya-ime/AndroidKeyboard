@@ -18,7 +18,7 @@ import kotlin.math.sqrt
 /**
  * 手書きのジェスチャ（Path）を解析し、登録された辞書から最適な文字コードを特定する認識エンジンクラスです。
  *
- * D:\JapaneseIME 側の `GraffitiStrokeRecognizer` に搭載されている機械学習型・重み付き k-NN 分類器
+ * `GraffitiStrokeRecognizer` 相当の機械学習型・重み付き k-NN 分類器
  * （Feature-based Weighted k-NN: 68次元特徴量ベクトル + 等距離リサンプリング + アスペクト比補正スケール）
  * のアルゴリズムを採用し、手書き軌跡の幾何学的特性を高精度に識別します。
  *

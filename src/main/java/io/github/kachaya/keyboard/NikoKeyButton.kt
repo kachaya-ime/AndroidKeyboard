@@ -51,32 +51,63 @@ class NikoKeyButton @JvmOverloads constructor(
 
     private var currentTextColor: Int = 0
 
+    var currentInputMode: InputMode = InputMode.HIRAGANA
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var isStage2GuideMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                updateBackground()
+                invalidate()
+            }
+        }
+
+    var isActiveStageKey: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                updateBackground()
+                invalidate()
+            }
+        }
+
     init {
         isClickable = true
         isFocusable = true
         layoutParams = LinearLayout.LayoutParams(0, keyHeight, spec.weight)
+        updateBackground()
+    }
 
+    fun updateBackground() {
         if (spec.normalType == KeyType.GAP) {
             text = ""
             background = null
             isClickable = false
             isFocusable = false
             isEnabled = false
-        } else {
-            val bgRes = if (isActionKey) {
-                R.drawable.kb_bg_function_button_selector
-            } else {
-                R.drawable.kb_bg_character_button_selector
-            }
-            setBackgroundResource(bgRes)
-
-            val textColorRes = if (isActionKey) {
-                R.color.kb_function_button_fg
-            } else {
-                R.color.kb_character_button_fg
-            }
-            currentTextColor = ContextCompat.getColor(context, textColorRes)
+            return
         }
+
+        val bgType = when {
+            isActiveStageKey -> KeyBackgroundType.ACTIVE
+            isActionKey -> KeyBackgroundType.ACTION
+            else -> KeyBackgroundType.NORMAL
+        }
+
+        background = KeyDrawableFactory.createKeyDrawableByType(
+            context = context,
+            type = bgType,
+            borderColor = if (isStage2GuideMode && !isActionKey && !isActiveStageKey) {
+                KeyboardPalette.from(context).strokeBorderColor
+            } else 0
+        )
+
+        val palette = KeyboardPalette.from(context)
+        currentTextColor = if (isActiveStageKey) palette.activeKeyText else palette.keyText
     }
 
     fun setGuideText(guideText: String) {
@@ -173,13 +204,32 @@ class NikoKeyButton @JvmOverloads constructor(
     }
 
     private fun drawNikoLangText(canvas: Canvas) {
-        mainPaint.textSize = 16f * density
-        mainPaint.color = currentTextColor
-        mainPaint.textAlign = Paint.Align.CENTER
+        val textLayout = if (width > 0) {
+            val spannable = KeyTextBuilder.buildInputModeKeyText(context, currentInputMode)
+            val textPaint = TextPaint().apply {
+                isAntiAlias = true
+                textSize = 16f * density
+            }
+            android.text.StaticLayout.Builder.obtain(
+                spannable, 0, spannable.length, textPaint, width
+            ).setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).build()
+        } else null
 
-        val metrics = mainPaint.fontMetrics
-        val y = (height - (metrics.descent + metrics.ascent)) / 2f
-        canvas.drawText("あ1", width / 2f, y, mainPaint)
+        if (textLayout != null) {
+            canvas.save()
+            val y = (height - textLayout.height) / 2f
+            canvas.translate(0f, y)
+            textLayout.draw(canvas)
+            canvas.restore()
+        } else {
+            mainPaint.textSize = 16f * density
+            mainPaint.color = currentTextColor
+            mainPaint.textAlign = Paint.Align.CENTER
+
+            val metrics = mainPaint.fontMetrics
+            val y = (height - (metrics.descent + metrics.ascent)) / 2f
+            canvas.drawText("あ1", width / 2f, y, mainPaint)
+        }
     }
 
     private fun drawStandardText(canvas: Canvas) {

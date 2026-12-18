@@ -43,7 +43,7 @@ object KeyboardLayoutParser {
         return parsed
     }
 
-    fun parseThreePane(context: Context, jsonString: String): ThreePaneLayoutSpec? {
+    fun parseThreePane(context: Context?, jsonString: String): ThreePaneLayoutSpec? {
         val root = try {
             JSONObject(jsonString)
         } catch (_: Exception) {
@@ -88,7 +88,7 @@ object KeyboardLayoutParser {
         )
     }
 
-    fun parse(context: Context, jsonString: String): List<List<KeySpec>> {
+    fun parse(context: Context? = null, jsonString: String): List<List<KeySpec>> {
         val root = try {
             JSONObject(jsonString)
         } catch (_: Exception) {
@@ -99,7 +99,7 @@ object KeyboardLayoutParser {
         return parseRows(context, rowsArray)
     }
 
-    private fun parseRows(context: Context, rowsArray: JSONArray): List<List<KeySpec>> {
+    private fun parseRows(context: Context?, rowsArray: JSONArray): List<List<KeySpec>> {
         val result = mutableListOf<List<KeySpec>>()
 
         for (i in 0 until rowsArray.length()) {
@@ -134,7 +134,7 @@ object KeyboardLayoutParser {
                 val textSize = keyObj.optDouble("textSize", 22.0).toFloat()
 
                 val iconName = keyObj.optString("icon", "")
-                val drawableResId = if (iconName.isNotEmpty()) {
+                val drawableResId = if (iconName.isNotEmpty() && context != null) {
                     context.resources.getIdentifier(iconName, "drawable", context.packageName)
                 } else {
                     0
@@ -143,11 +143,13 @@ object KeyboardLayoutParser {
                 val modesTextMap = mutableMapOf<Int, String>()
                 val modesTypeMap = mutableMapOf<Int, KeyType>()
 
-                for (m in 0..10) {
-                    if (keyObj.has("s$m")) {
-                        modesTextMap[m] = keyObj.optString("s$m")
+                for (m in 0..15) {
+                    val hasText = keyObj.has("s$m")
+                    val hasType = keyObj.has("s${m}Type")
+                    if (hasText || hasType) {
+                        modesTextMap[m] = keyObj.optString("s$m", "")
                     }
-                    if (keyObj.has("s${m}Type")) {
+                    if (hasType) {
                         modesTypeMap[m] = parseKeyType(keyObj.optString("s${m}Type"))
                     }
                 }
@@ -187,15 +189,30 @@ object KeyboardLayoutParser {
             val rowArray = JSONArray()
             for (spec in row) {
                 val obj = JSONObject()
-                if (spec.normalText.isNotEmpty()) obj.put("normal", spec.normalText)
-                if (spec.shiftText.isNotEmpty() && spec.shiftText != spec.normalText) obj.put("shift", spec.shiftText)
-                if (spec.symbolText.isNotEmpty() && spec.symbolText != spec.normalText) obj.put("symbol", spec.symbolText)
-                if (spec.ctrlText.isNotEmpty() && spec.ctrlText != spec.normalText) obj.put("ctrl", spec.ctrlText)
+                if (spec.modesText.isNotEmpty() || spec.modesType.isNotEmpty()) {
+                    val allKeys = spec.modesText.keys + spec.modesType.keys
+                    for (m in allKeys.sorted()) {
+                        val text = spec.modesText[m]
+                        val type = spec.modesType[m]
 
-                if (spec.normalType != KeyType.CHARACTER) obj.put("normalType", spec.normalType.name)
-                if (spec.shiftType != spec.normalType) obj.put("shiftType", spec.shiftType.name)
-                if (spec.symbolType != spec.normalType) obj.put("symbolType", spec.symbolType.name)
-                if (spec.ctrlType != spec.normalType) obj.put("ctrlType", spec.ctrlType.name)
+                        if (!text.isNullOrEmpty()) {
+                            obj.put("s$m", text)
+                        }
+                        if (type != null) {
+                            obj.put("s${m}Type", type.name)
+                        }
+                    }
+                } else {
+                    if (spec.normalText.isNotEmpty()) obj.put("normal", spec.normalText)
+                    if (spec.shiftText.isNotEmpty() && spec.shiftText != spec.normalText) obj.put("shift", spec.shiftText)
+                    if (spec.symbolText.isNotEmpty() && spec.symbolText != spec.normalText) obj.put("symbol", spec.symbolText)
+                    if (spec.ctrlText.isNotEmpty() && spec.ctrlText != spec.normalText) obj.put("ctrl", spec.ctrlText)
+
+                    if (spec.normalType != KeyType.CHARACTER) obj.put("normalType", spec.normalType.name)
+                    if (spec.shiftType != spec.normalType) obj.put("shiftType", spec.shiftType.name)
+                    if (spec.symbolType != spec.normalType) obj.put("symbolType", spec.symbolType.name)
+                    if (spec.ctrlType != spec.normalType) obj.put("ctrlType", spec.ctrlType.name)
+                }
 
                 if (spec.weight != 1.0f) obj.put("weight", spec.weight.toDouble())
                 if (spec.repeatable) obj.put("repeatable", true)
@@ -210,9 +227,34 @@ object KeyboardLayoutParser {
     }
 
     private fun parseKeyType(typeName: String): KeyType {
+        val upper = typeName.uppercase()
+        val mapped = when (upper) {
+            "S0" -> KeyType.TO_S0
+            "S1" -> KeyType.TO_S1
+            "S2" -> KeyType.TO_S2
+            "S3" -> KeyType.TO_S3
+            "S4" -> KeyType.TO_S4
+            "S5" -> KeyType.TO_S5
+            "S6" -> KeyType.TO_S6
+            "S7" -> KeyType.TO_S7
+            "S8" -> KeyType.TO_S8
+            "S9" -> KeyType.TO_S9
+            "S10" -> KeyType.TO_S10
+            "S11" -> KeyType.TO_S11
+            "S12" -> KeyType.TO_S12
+            "S13" -> KeyType.TO_S13
+            "S14" -> KeyType.TO_S14
+            "S15" -> KeyType.TO_S15
+            "SHIFT" -> KeyType.SHIFT
+            "SYMBOL" -> KeyType.SYMBOL
+            "NORMAL" -> KeyType.NORMAL
+            "CTRL" -> KeyType.CTRL
+            else -> null
+        }
+        if (mapped != null) return mapped
         return try {
-            KeyType.valueOf(typeName.uppercase())
-        } catch (e: Exception) {
+            KeyType.valueOf(upper)
+        } catch (_: Exception) {
             KeyType.CHARACTER
         }
     }

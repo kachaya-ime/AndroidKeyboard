@@ -26,6 +26,17 @@ class EmojiRecyclerViewAdapter(
 
     var onEmojiClick: ((EmojiParser.Item) -> Unit)? = null
 
+    var selectedPosition: Int = RecyclerView.NO_POSITION
+        set(value) {
+            if (field == value) return
+            val prev = field
+            field = value
+            if (prev in items.indices) notifyItemChanged(prev)
+            if (value in items.indices) notifyItemChanged(value)
+        }
+
+    fun getItem(position: Int): EmojiParser.Item? = items.getOrNull(position)
+
     var rowHeight: Int = 0
         @SuppressLint("NotifyDataSetChanged")
         set(value) {
@@ -87,11 +98,15 @@ class EmojiRecyclerViewAdapter(
         return ViewHolder(button)
     }
 
+    private val keyFeedbackHelper by lazy { KeyFeedbackHelper(context) }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = items[position]
         holder.button.text = item.emoji
         holder.button.tag = item
+        holder.button.isSelected = (position == selectedPosition)
         holder.button.setOnClickListener { v ->
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
             (v.tag as? EmojiParser.Item)?.let { onEmojiClick?.invoke(it) }
         }
     }

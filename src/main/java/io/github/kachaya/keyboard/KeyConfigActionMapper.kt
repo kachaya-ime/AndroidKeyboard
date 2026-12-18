@@ -89,6 +89,11 @@ object KeyConfigActionMapper {
         KeyType.TO_S8 -> KeyConfig.CODE_MODE_8
         KeyType.TO_S9 -> KeyConfig.CODE_MODE_9
         KeyType.TO_S10 -> KeyConfig.CODE_MODE_10
+        KeyType.TO_S11 -> KeyConfig.CODE_MODE_11
+        KeyType.TO_S12 -> KeyConfig.CODE_MODE_12
+        KeyType.TO_S13 -> KeyConfig.CODE_MODE_13
+        KeyType.TO_S14 -> KeyConfig.CODE_MODE_14
+        KeyType.TO_S15 -> KeyConfig.CODE_MODE_15
         else -> KeyConfig.CODE_NONE
     }
 
@@ -118,6 +123,11 @@ object KeyConfigActionMapper {
         KeyConfig.CODE_MODE_8 -> KeyType.TO_S8
         KeyConfig.CODE_MODE_9 -> KeyType.TO_S9
         KeyConfig.CODE_MODE_10 -> KeyType.TO_S10
+        KeyConfig.CODE_MODE_11 -> KeyType.TO_S11
+        KeyConfig.CODE_MODE_12 -> KeyType.TO_S12
+        KeyConfig.CODE_MODE_13 -> KeyType.TO_S13
+        KeyConfig.CODE_MODE_14 -> KeyType.TO_S14
+        KeyConfig.CODE_MODE_15 -> KeyType.TO_S15
         else -> KeyType.CHARACTER
     }
 }

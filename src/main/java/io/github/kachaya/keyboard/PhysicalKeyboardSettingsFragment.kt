@@ -1,5 +1,6 @@
 package io.github.kachaya.keyboard
 
+import android.content.Context
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -22,7 +23,22 @@ class PhysicalKeyboardSettingsFragment : PreferenceFragmentCompat() {
         setupKeyPref(PhysicalKeyBinding.KEY_JAPANESE_MODE, "日本語モード変更キー")
         setupKeyPref(PhysicalKeyBinding.KEY_ENGLISH_MODE, "英語モード変更キー")
 
+        setupShortcutCustomizerPref()
         updateKeyPrefEnabledState()
+    }
+
+    private fun setupShortcutCustomizerPref() {
+        val handler = onShortcutCustomizerClick
+        val category = findPreference<PreferenceCategory>("category_shortcut_customizer")
+        if (handler == null) {
+            category?.isVisible = false
+        } else {
+            category?.isVisible = true
+            findPreference<Preference>("ctrl_shortcut_customizer")?.setOnPreferenceClickListener {
+                handler(requireContext())
+                true
+            }
+        }
     }
 
     private fun updateKeyPrefEnabledState() {
@@ -105,6 +121,9 @@ class PhysicalKeyboardSettingsFragment : PreferenceFragmentCompat() {
     }
 
     companion object {
+        /** ホスト IME 固有のショートカットカスタマイズ画面を起動するためのコールバック（未設定時は項目を非表示） */
+        var onShortcutCustomizerClick: ((Context) -> Unit)? = null
+
         private val MODIFIER_KEY_CODES = setOf(
             KeyEvent.KEYCODE_FUNCTION,
             KeyEvent.KEYCODE_SHIFT_LEFT,

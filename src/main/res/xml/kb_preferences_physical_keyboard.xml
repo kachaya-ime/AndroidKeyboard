@@ -1,7 +1,16 @@
 <PreferenceScreen
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     >
     <PreferenceCategory android:title="物理キーボード基本設定">
+        <ListPreference
+            android:defaultValue="jis109"
+            android:entries="@array/kb_physical_keyboard_layouts"
+            android:entryValues="@array/kb_physical_keyboard_layout_values"
+            android:key="physical_keyboard_layout"
+            android:title="物理キーボード配列"
+            app:useSimpleSummaryProvider="true"
+            />
         <SwitchPreference
             android:defaultValue="true"
             android:key="physical_keyboard_show_symbol_bar"
@@ -37,14 +46,12 @@
             />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="ショートカットカスタマイズ">
+    <PreferenceCategory
+        android:key="category_shortcut_customizer"
+        android:title="ショートカットカスタマイズ">
         <Preference
             android:key="ctrl_shortcut_customizer"
             android:summary="Ctrlキーや特殊キー（Space, Enter, Tab, Backspace等）との組み合わせによる機能（カーソル移動・確定・補完・削除等）をカスタマイズします"
-            android:title="ショートカットキーのカスタマイズ">
-            <intent
-                android:targetClass="io.github.kachaya.skk.ShortcutActivity"
-                android:targetPackage="io.github.kachaya.skk" />
-        </Preference>
+            android:title="ショートカットキーのカスタマイズ" />
     </PreferenceCategory>
 </PreferenceScreen>

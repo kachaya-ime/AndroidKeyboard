@@ -92,9 +92,9 @@ class StrokeKeyboardView @JvmOverloads constructor(
 
         val res = context.resources
 
-        shiftSingleDrawable = ResourcesCompat.getDrawable(res, R.drawable.kb_ic_shift_single, null)
-        shiftLockDrawable = ResourcesCompat.getDrawable(res, R.drawable.kb_ic_shift_lock, null)
-        ctrlSingleDrawable = ResourcesCompat.getDrawable(res, R.drawable.kb_ic_ctrl_single, null)
+        shiftSingleDrawable = ResourcesCompat.getDrawable(res, R.drawable.kb_shift_24px, null)
+        shiftLockDrawable = ResourcesCompat.getDrawable(res, R.drawable.kb_shift_lock_24px, null)
+        ctrlSingleDrawable = ResourcesCompat.getDrawable(res, R.drawable.kb_keyboard_control_key_24px, null)
 
         paint = Paint().apply {
             isAntiAlias = true
@@ -248,6 +248,7 @@ class StrokeKeyboardView @JvmOverloads constructor(
             // 文字として処理
             KeyConfig(code.toChar().toString())
         }
+        performKeyFeedback(this, config)
         action(config)
     }
 

@@ -51,7 +51,7 @@
       { "s0": "b", "s1": "B", "s2": "`", "s3": "°" },
       { "s0": "n", "s1": "N", "s2": "~", "s3": "¯" },
       { "s0": "m", "s1": "M", "s2": "°", "s3": "µ" },
-      { "s0": "", "s0Type": "BACKSPACE", "weight": 1.5, "repeatable": true }
+      { "s0Type": "BACKSPACE", "weight": 1.5, "repeatable": true }
     ],
     [
       {
@@ -64,7 +64,7 @@
       { "s0": ",", "s1": ",", "s2": ",", "s3": "," },
       { "s0": " ", "s0Type": "SPACE", "weight": 4.0 },
       { "s0": ".", "s1": ".", "s2": ".", "s3": "." },
-      { "s0": "", "s0Type": "ENTER", "weight": 1.5 }
+      { "s0Type": "ENTER", "weight": 1.5 }
     ]
   ]
 }

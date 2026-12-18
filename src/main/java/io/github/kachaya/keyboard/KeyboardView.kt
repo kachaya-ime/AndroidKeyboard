@@ -2,15 +2,13 @@
 
 import android.content.Context
 import android.util.AttributeSet
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.LinearLayout
-import androidx.preference.PreferenceManager
 
 /**
  * すべてのソフトウェアキーボードビューの基底抽象クラスです。
  *
- * 共通のリスナー管理、触覚フィードバック（バイブレーション）、および修飾キー状態の更新インターフェースを提供します。
+ * 共通のリスナー管理、触覚（バイブレーション）・音響（効果音）フィードバック、および修飾キー状態の更新インターフェースを提供します。
  */
 abstract class KeyboardView @JvmOverloads constructor(
     context: Context,
@@ -23,16 +21,22 @@ abstract class KeyboardView @JvmOverloads constructor(
     /** キーボードの行の高さ（ピクセル）。サブクラスで必要に応じてオーバーライドします。 */
     open var rowHeight: Int = 0
 
-    /** 触覚フィードバックが有効かどうか。 */
-    protected var hapticEnabled: Boolean = false
+    /** 触覚・音響フィードバックの一元管理ヘルパー */
+    val keyFeedbackHelper: KeyFeedbackHelper by lazy { KeyFeedbackHelper(context) }
+
+    /** 音響フィードバックが有効かどうか */
+    protected var soundEnabled: Boolean
+        get() = keyFeedbackHelper.isSoundEnabled
+        set(value) {
+            keyFeedbackHelper.isSoundEnabled = value
+        }
 
     /**
-     * 共有設定から最新の設定（触覚フィードバックの有無等）を読み込みます。
+     * 共有設定から最新の設定（触覚・音響フィードバックの有無等）を読み込みます。
      * サブクラスでオーバーライドする場合は super.readPrefs() を呼び出す必要があります。
      */
     open fun readPrefs() {
-        hapticEnabled = PreferenceManager.getDefaultSharedPreferences(context)
-            .getBoolean("haptic_feedback", true)
+        keyFeedbackHelper.readPrefs()
     }
 
     /**
@@ -43,13 +47,29 @@ abstract class KeyboardView @JvmOverloads constructor(
     abstract fun updateState(state: KeyboardState)
 
     /**
-     * 設定で有効な場合のみ、指定されたビューに対して触覚フィードバック（キー押下バイブ）を実行します。
+     * 設定で有効な場合のみ、指定されたビューに対して触覚・音響フィードバックを実行します。
      *
      * @param v 対象のビュー
+     * @param type フィードバック種別 [KeyFeedbackHelper.FeedbackType]
      */
-    protected open fun performHapticFeedback(v: View) {
-        if (hapticEnabled) {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        }
+    protected open fun performKeyFeedback(
+        v: View,
+        type: KeyFeedbackHelper.FeedbackType = KeyFeedbackHelper.FeedbackType.STANDARD
+    ) {
+        keyFeedbackHelper.performFeedback(v, type)
+    }
+
+    /**
+     * [KeyType] や keyCode に応じて自動判定されたフィードバックを実行します。
+     */
+    protected open fun performKeyFeedback(v: View, keyType: KeyType? = null, keyCode: Int? = null) {
+        keyFeedbackHelper.performFeedbackForKey(v, keyType, keyCode)
+    }
+
+    /**
+     * [KeyConfig] に応じて自動判定されたフィードバックを実行します。
+     */
+    protected open fun performKeyFeedback(v: View, config: KeyConfig) {
+        keyFeedbackHelper.performFeedbackForKeyConfig(v, config)
     }
 }

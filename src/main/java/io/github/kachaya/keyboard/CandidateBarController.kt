@@ -1,7 +1,6 @@
 package io.github.kachaya.keyboard
 
 import android.content.Context
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.View.GONE
 import android.view.View.VISIBLE
@@ -55,21 +54,37 @@ class CandidateBarController(
     val candidateButtons: List<View>
         get() = (0 until (candidatesLayout?.childCount ?: 0)).mapNotNull { candidatesLayout?.getChildAt(it) }
 
-    private var selectedIndex: Int = -1
+    var selectedIndex: Int = -1
+        private set
 
-    var hapticEnabled: Boolean = false
+    val keyFeedbackHelper by lazy { KeyFeedbackHelper(context) }
+
+    var hapticEnabled: Boolean
+        get() = keyFeedbackHelper.isHapticEnabled
+        set(value) {
+            keyFeedbackHelper.isHapticEnabled = value
+        }
+
+    var soundEnabled: Boolean
+        get() = keyFeedbackHelper.isSoundEnabled
+        set(value) {
+            keyFeedbackHelper.isSoundEnabled = value
+        }
+
     var showAnnotation: Boolean = true
 
     var adjustedCandidateHeight: Int = 0
 
     init {
-        btnExpandCandidates?.setOnClickListener {
+        btnExpandCandidates?.setOnClickListener { v ->
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
             toggleExpanded()
         }
-        btnOpenSettings?.setOnClickListener {
+        btnOpenSettings?.setOnClickListener { v ->
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
             onOpenSettingsClicked?.invoke()
         }
-        updateExpandButtonIcon(R.drawable.expand_all_24px)
+        updateExpandButtonIcon(R.drawable.kb_expand_all_24px)
     }
 
     private fun updateExpandButtonIcon(resId: Int) {
@@ -93,6 +108,15 @@ class CandidateBarController(
     }
 
     /**
+     * 展開中の候補一覧を折りたたみます。
+     */
+    fun collapse() {
+        if (!isExpanded) return
+        isExpanded = false
+        onExpansionChanged()
+    }
+
+    /**
      * 展開状態に応じて ScrollView の高さや表示切り替えを行います。
      */
     fun updateExpansionUi(expectedKeyboardHeight: Int) {
@@ -111,10 +135,10 @@ class CandidateBarController(
                     }
                 }
             }
-            updateExpandButtonIcon(R.drawable.collapse_all_24px)
+            updateExpandButtonIcon(R.drawable.kb_collapse_all_24px)
         } else {
             candidateExpandedScroll?.visibility = GONE
-            updateExpandButtonIcon(R.drawable.expand_all_24px)
+            updateExpandButtonIcon(R.drawable.kb_expand_all_24px)
         }
     }
 
@@ -151,9 +175,8 @@ class CandidateBarController(
     }
 
     private fun onCandidateClicked(index: Int) {
-        if (hapticEnabled) {
-            candidatesLayout?.isHapticFeedbackEnabled = true
-            candidatesLayout?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        candidatesLayout?.let { v ->
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
         }
         onCandidatePicked(index)
     }

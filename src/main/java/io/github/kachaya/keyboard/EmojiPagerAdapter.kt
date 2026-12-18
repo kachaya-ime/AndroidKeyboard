@@ -2,7 +2,6 @@ package io.github.kachaya.keyboard
 
 import android.annotation.SuppressLint
 import android.util.TypedValue
-import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -14,9 +13,13 @@ class EmojiPagerAdapter(
 ) : RecyclerView.Adapter<EmojiPagerAdapter.PageViewHolder>() {
 
     class PageViewHolder(
-        itemView: View,
+        val recyclerView: RecyclerView,
         val adapter: EmojiRecyclerViewAdapter
-    ) : RecyclerView.ViewHolder(itemView)
+    ) : RecyclerView.ViewHolder(recyclerView)
+
+    private val boundHolders = mutableMapOf<Int, PageViewHolder>()
+    private var selectedPage: Int = RecyclerView.NO_POSITION
+    private var selectedItemPosition: Int = RecyclerView.NO_POSITION
 
     var rowHeight: Int = 0
         @SuppressLint("NotifyDataSetChanged")
@@ -26,6 +29,22 @@ class EmojiPagerAdapter(
                 notifyDataSetChanged()
             }
         }
+
+    fun updateSelection(pagePosition: Int, itemPosition: Int) {
+        val prevPage = selectedPage
+        selectedPage = pagePosition
+        selectedItemPosition = itemPosition
+
+        if (prevPage != pagePosition && prevPage != RecyclerView.NO_POSITION) {
+            boundHolders[prevPage]?.adapter?.selectedPosition = RecyclerView.NO_POSITION
+        }
+        boundHolders[pagePosition]?.let { holder ->
+            holder.adapter.selectedPosition = itemPosition
+            if (itemPosition >= 0) {
+                holder.recyclerView.scrollToPosition(itemPosition)
+            }
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PageViewHolder {
         val padBottom = TypedValue.applyDimension(
@@ -44,7 +63,7 @@ class EmojiPagerAdapter(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            layoutManager = GridLayoutManager(parent.context, 10)
+            layoutManager = GridLayoutManager(parent.context, SPAN_COUNT)
             itemAnimator = null
             setItemViewCacheSize(100)
             setHasFixedSize(true)
@@ -57,13 +76,25 @@ class EmojiPagerAdapter(
     }
 
     override fun onBindViewHolder(holder: PageViewHolder, position: Int) {
+        boundHolders[position] = holder
         val groupKeys = groupKeysProvider()
         if (position in groupKeys.indices) {
             val group = groupKeys[position]
             holder.adapter.rowHeight = rowHeight
             holder.adapter.setItems(emojiGroupsProvider()[group])
+            holder.adapter.selectedPosition =
+                if (position == selectedPage) selectedItemPosition else RecyclerView.NO_POSITION
         }
     }
 
+    override fun onViewRecycled(holder: PageViewHolder) {
+        super.onViewRecycled(holder)
+        boundHolders.entries.removeAll { it.value === holder }
+    }
+
     override fun getItemCount(): Int = groupKeysProvider().size
+
+    companion object {
+        const val SPAN_COUNT = 10
+    }
 }

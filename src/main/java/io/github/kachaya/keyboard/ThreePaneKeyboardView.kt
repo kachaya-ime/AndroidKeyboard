@@ -1,20 +1,16 @@
 package io.github.kachaya.keyboard
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
-import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
 
 /**
  * 3ペイン（左ペイン・中央View・右ペイン）構成の画面キーボードビューです。
  *
  * 中央に手書き入力領域 (StrokeKeyboardView 等) を配置し、
- * 左右に操作用キーパネルを配置します。
+ * 左右に単一 Canvas 描画の操作用キーパネル ([KeyGridCanvasView]) を配置します。
  * 配置設定 (LEFT / CENTER / RIGHT) に対応し、片手モード（左右寄せ）を実現します。
  */
 class ThreePaneKeyboardView @JvmOverloads constructor(
@@ -34,17 +30,16 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
             applyAlignment()
         }
 
-    private var leftPanelLayout: LinearLayout? = null
+    private var leftPanelView: KeyGridCanvasView? = null
     private var centerContainer: View? = null
-    private var rightPanelLayout: LinearLayout? = null
+    private var rightPanelView: KeyGridCanvasView? = null
 
     private var strokeKeyboardView: StrokeKeyboardView? = null
-    private val buttons = mutableListOf<View>()
-
     private var currentKeyboardState: KeyboardState = KeyboardState()
 
     private val repeatHandler = Handler(Looper.getMainLooper())
     private var repeatRunnable: Runnable? = null
+    private var repeatPointerId: Int = -1
 
     private var isShifted = false
     private var isShiftLocked = false
@@ -58,6 +53,8 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
 
     override fun readPrefs() {
         super.readPrefs()
+        leftPanelView?.refreshPalette()
+        rightPanelView?.refreshPalette()
         strokeKeyboardView?.readPrefs()
     }
 
@@ -74,18 +71,16 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
 
     private fun rebuildLayout() {
         removeAllViews()
-        buttons.clear()
+        leftPanelView = null
+        rightPanelView = null
         strokeKeyboardView = null
 
         val spec = layoutSpec ?: return
         currentAlignment = spec.defaultAlignment
 
         // Left Panel
-        val leftPanel = LinearLayout(context).apply {
-            orientation = VERTICAL
-        }
-        buildPanelRows(leftPanel, spec.leftPanel.rows)
-        leftPanelLayout = leftPanel
+        val leftPanel = createPanelView(spec.leftPanel.rows)
+        leftPanelView = leftPanel
         addView(leftPanel, LayoutParams(0, LayoutParams.MATCH_PARENT, spec.leftPanel.defaultWeight))
 
         // Center View
@@ -104,92 +99,95 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
         addView(centerView, LayoutParams(0, LayoutParams.MATCH_PARENT, spec.centerView.defaultWeight))
 
         // Right Panel
-        val rightPanel = LinearLayout(context).apply {
-            orientation = VERTICAL
-        }
-        buildPanelRows(rightPanel, spec.rightPanel.rows)
-        rightPanelLayout = rightPanel
+        val rightPanel = createPanelView(spec.rightPanel.rows)
+        rightPanelView = rightPanel
         addView(rightPanel, LayoutParams(0, LayoutParams.MATCH_PARENT, spec.rightPanel.defaultWeight))
 
         applyAlignment()
         updateKeyLabelsAndStates()
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun buildPanelRows(panel: LinearLayout, rows: List<List<KeySpec>>) {
-        val totalRows = rows.size
-        if (totalRows == 0) return
-
-        for (rowSpec in rows) {
-            val rowLayout = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-            }
-            panel.addView(rowLayout, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.0f))
-
-            for (spec in rowSpec) {
+    private fun createPanelView(rows: List<List<KeySpec>>): KeyGridCanvasView {
+        val modeIdx = resolveCurrentModeIndex()
+        val canvasRows = rows.map { rowSpec ->
+            rowSpec.map { spec ->
                 if (spec.normalType == KeyType.GAP) {
-                    rowLayout.addView(View(context), LayoutParams(0, LayoutParams.MATCH_PARENT, spec.weight))
-                    continue
+                    CanvasKey(weight = spec.weight, isGap = true)
+                } else {
+                    val type = spec.getType(modeIdx)
+                    val code = mapKeyTypeToCode(type)
+                    val iconRes = KeyIconResolver.getDrawableResId(code, currentKeyboardState.editorInfo)
+                    val isFunctional = code != KeyConfig.CODE_NONE
+                    CanvasKey(
+                        weight = spec.weight,
+                        label = if (iconRes != 0) "" else spec.getText(modeIdx),
+                        iconResId = iconRes,
+                        backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL,
+                        repeatable = spec.repeatable,
+                        tag = spec
+                    )
                 }
-
-                val initialConfig = KeyConfig(
-                    label = spec.normalText,
-                    weight = spec.weight,
-                    code = mapKeyTypeToCode(spec.normalType)
-                )
-
-                val button = KeyViewFactory.createKeyButton(context, initialConfig)
-                button.tag = spec
-                buttons.add(button)
-
-                button.setOnTouchListener { v, event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            performHapticFeedback(v)
-                            v.isPressed = true
-
-                            val currentSpec = v.tag as? KeySpec
-                            if (currentSpec != null) {
-                                val modeIdx = resolveCurrentModeIndex()
-                                val type = currentSpec.getType(modeIdx)
-                                val code = mapKeyTypeToCode(type)
-                                val label = currentSpec.getText(modeIdx)
-                                val config = KeyConfig(label = label, code = code, weight = currentSpec.weight)
-
-                                if (currentSpec.repeatable) {
-                                    repeatRunnable?.let { repeatHandler.removeCallbacks(it) }
-                                    val runnable = object : Runnable {
-                                        override fun run() {
-                                            onKeyAction?.invoke(config)
-                                            repeatHandler.postDelayed(this, 50)
-                                        }
-                                    }
-                                    repeatRunnable = runnable
-                                    onKeyAction?.invoke(config)
-                                    repeatHandler.postDelayed(runnable, 500)
-                                } else {
-                                    onKeyAction?.invoke(config)
-                                }
-                            }
-                            true
-                        }
-
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            v.isPressed = false
-                            repeatRunnable?.let {
-                                repeatHandler.removeCallbacks(it)
-                                repeatRunnable = null
-                            }
-                            true
-                        }
-
-                        else -> false
-                    }
-                }
-
-                rowLayout.addView(button, LayoutParams(0, LayoutParams.MATCH_PARENT, spec.weight))
             }
         }
+
+        return KeyGridCanvasView(context).apply {
+            setRows(canvasRows)
+            onKeyDown = { key, pointerId -> handleKeyDown(this, key, pointerId) }
+            onKeySlide = { _, _, pointerId ->
+                if (pointerId == repeatPointerId) {
+                    stopRepeat()
+                }
+            }
+            onKeyUp = { key, initialKey, pointerId -> handleKeyUp(key, initialKey, pointerId) }
+            onTouchCancel = { stopRepeat() }
+        }
+    }
+
+    private fun handleKeyDown(panel: KeyGridCanvasView, key: CanvasKey, pointerId: Int) {
+        val spec = key.tag as? KeySpec ?: return
+        performKeyFeedback(panel, spec.normalType, mapKeyTypeToCode(spec.normalType))
+
+        if (spec.repeatable) {
+            stopRepeat()
+            val config = buildKeyConfig(spec)
+            val runnable = object : Runnable {
+                override fun run() {
+                    onKeyAction?.invoke(config)
+                    repeatHandler.postDelayed(this, 50)
+                }
+            }
+            repeatRunnable = runnable
+            repeatPointerId = pointerId
+            onKeyAction?.invoke(config)
+            repeatHandler.postDelayed(runnable, 500)
+        }
+    }
+
+    private fun handleKeyUp(targetKey: CanvasKey?, initialKey: CanvasKey?, pointerId: Int) {
+        if (pointerId == repeatPointerId) {
+            stopRepeat()
+        }
+        val targetSpec = targetKey?.tag as? KeySpec ?: return
+        val initialSpec = initialKey?.tag as? KeySpec
+        if (!(targetKey === initialKey && initialSpec?.repeatable == true)) {
+            onKeyAction?.invoke(buildKeyConfig(targetSpec))
+        }
+    }
+
+    private fun stopRepeat() {
+        repeatRunnable?.let {
+            repeatHandler.removeCallbacks(it)
+            repeatRunnable = null
+        }
+        repeatPointerId = -1
+    }
+
+    private fun buildKeyConfig(spec: KeySpec): KeyConfig {
+        val modeIdx = resolveCurrentModeIndex()
+        val type = spec.getType(modeIdx)
+        val code = mapKeyTypeToCode(type)
+        val label = spec.getText(modeIdx)
+        return KeyConfig(label = label, code = code, weight = spec.weight)
     }
 
     private fun resolveCurrentModeIndex(): Int {
@@ -223,27 +221,35 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
 
     private fun updateKeyLabelsAndStates() {
         val modeIdx = resolveCurrentModeIndex()
-        for (btn in buttons) {
-            val spec = btn.tag as? KeySpec ?: continue
-            val label = spec.getText(modeIdx)
-            val type = spec.getType(modeIdx)
-            val code = mapKeyTypeToCode(type)
-
-            val config = KeyConfig(
-                label = label,
-                code = code,
-                weight = spec.weight
-            )
-
-            KeyViewFactory.updateKeyButton(btn as? Button, config)
+        listOfNotNull(leftPanelView, rightPanelView).forEach { panel ->
+            for (row in panel.getRows()) {
+                for (key in row) {
+                    if (key.isGap) continue
+                    val spec = key.tag as? KeySpec ?: continue
+                    val type = spec.getType(modeIdx)
+                    val code = mapKeyTypeToCode(type)
+                    val iconRes = KeyIconResolver.getDrawableResId(code, currentKeyboardState.editorInfo)
+                    val isFunctional = code != KeyConfig.CODE_NONE
+                    key.label = if (iconRes != 0) "" else spec.getText(modeIdx)
+                    key.iconResId = iconRes
+                    key.backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL
+                    key.isSelected = when (code) {
+                        KeyConfig.CODE_SHIFT -> isShifted || isShiftLocked
+                        KeyConfig.CODE_CTRL -> isControl
+                        KeyConfig.CODE_SYM -> isSymbol
+                        else -> false
+                    }
+                }
+            }
+            panel.invalidate()
         }
     }
 
     fun applyAlignment() {
         val spec = layoutSpec ?: return
-        val leftLp = leftPanelLayout?.layoutParams as? LayoutParams ?: return
+        val leftLp = leftPanelView?.layoutParams as? LayoutParams ?: return
         val centerLp = centerContainer?.layoutParams as? LayoutParams ?: return
-        val rightLp = rightPanelLayout?.layoutParams as? LayoutParams ?: return
+        val rightLp = rightPanelView?.layoutParams as? LayoutParams ?: return
 
         val leftBaseWeight = spec.leftPanel.defaultWeight
         val centerBaseWeight = spec.centerView.defaultWeight

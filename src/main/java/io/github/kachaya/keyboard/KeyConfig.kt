@@ -79,6 +79,11 @@ data class KeyConfig(
         const val CODE_MODE_8 = 27
         const val CODE_MODE_9 = 28
         const val CODE_MODE_10 = 29
+        const val CODE_MODE_11 = 30
+        const val CODE_MODE_12 = 31
+        const val CODE_MODE_13 = 32
+        const val CODE_MODE_14 = 33
+        const val CODE_MODE_15 = 34
 
         /** ファイル保存用の識別名に変換します */
         fun codeToString(code: Int): String? = when (code) {
@@ -107,6 +112,11 @@ data class KeyConfig(
             CODE_MODE_8 -> "S8"
             CODE_MODE_9 -> "S9"
             CODE_MODE_10 -> "S10"
+            CODE_MODE_11 -> "S11"
+            CODE_MODE_12 -> "S12"
+            CODE_MODE_13 -> "S13"
+            CODE_MODE_14 -> "S14"
+            CODE_MODE_15 -> "S15"
             else -> null
         }
 
@@ -139,6 +149,11 @@ data class KeyConfig(
                 "S8", "TO_S8" -> CODE_MODE_8
                 "S9", "TO_S9" -> CODE_MODE_9
                 "S10", "TO_S10" -> CODE_MODE_10
+                "S11", "TO_S11" -> CODE_MODE_11
+                "S12", "TO_S12" -> CODE_MODE_12
+                "S13", "TO_S13" -> CODE_MODE_13
+                "S14", "TO_S14" -> CODE_MODE_14
+                "S15", "TO_S15" -> CODE_MODE_15
                 else -> CODE_NONE
             }
         }
@@ -159,7 +174,7 @@ data class KeyConfig(
             CODE_SYM -> "@!?"
             CODE_GAP -> "Gap"
             CODE_ABC -> "abc"
-            in CODE_MODE_0..CODE_MODE_10 -> "Set ${code - CODE_MODE_0}"
+            in CODE_MODE_0..CODE_MODE_15 -> "Set ${code - CODE_MODE_0}"
             else -> ""
         }
 

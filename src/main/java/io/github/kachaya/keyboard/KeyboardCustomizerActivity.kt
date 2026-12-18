@@ -9,7 +9,6 @@ import android.text.InputType
 import android.util.TypedValue
 import android.view.DragEvent
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -66,7 +65,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
     /** 単一の真実のソースとなる統合レイアウトデータ (rows x cols) */
     private var unifiedLayout: MutableList<MutableList<KeySpec>> = mutableListOf()
 
-    private var hapticEnabled: Boolean = true
+    private val keyFeedbackHelper by lazy { KeyFeedbackHelper(this) }
     private lateinit var insertionIndicator: View
 
     private val backupLauncher = registerForActivityResult(
@@ -129,8 +128,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             setupPalette()
         }
 
-        hapticEnabled = PreferenceManager.getDefaultSharedPreferences(this)
-            .getBoolean("haptic_feedback", true)
+        keyFeedbackHelper.readPrefs()
 
         // 挿入位置を示すインジケーターの初期化
         insertionIndicator = View(this).apply {
@@ -176,9 +174,10 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
         R.id.kb_action_backup -> {
             val fileName = when (targetPrefKey) {
-                "combined_symbols" -> "skk_symbol_layout.json"
-                "custom_tablet_layout" -> "skk_tablet_layout.json"
-                else -> "skk_qwerty_layout.json"
+                "combined_symbols" -> "${exportFilePrefix}_symbol_layout.json"
+                "custom_tablet_layout" -> "${exportFilePrefix}_tablet_layout.json"
+                "custom_builtin_layout" -> "${exportFilePrefix}_builtin_layout.json"
+                else -> "${exportFilePrefix}_qwerty_layout.json"
             }
             backupLauncher.launch(fileName)
             true
@@ -316,18 +315,12 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         view.tag = config
 
         view.setOnClickListener { v ->
-            if (hapticEnabled) {
-                v.isHapticFeedbackEnabled = true
-                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            }
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
             showKeyEditDialog(r, c)
         }
 
         view.setOnLongClickListener { v ->
-            if (hapticEnabled) {
-                v.isHapticFeedbackEnabled = true
-                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            }
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.LONG_PRESS)
             val item = ClipData.Item(config.toString())
             val dragData = ClipData(
                 config.toString(),
@@ -372,10 +365,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         view.tag = config
 
         view.setOnLongClickListener { v ->
-            if (hapticEnabled) {
-                v.isHapticFeedbackEnabled = true
-                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            }
+            keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.LONG_PRESS)
             val item = ClipData.Item(config.toString())
             val dragData = ClipData(
                 config.toString(),
@@ -862,5 +852,8 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PREF_KEY = "pref_key"
         const val EXTRA_TITLE = "title"
+
+        /** レイアウトバックアップ時のデフォルトファイル名プレフィックス */
+        var exportFilePrefix: String = "keyboard"
     }
 }

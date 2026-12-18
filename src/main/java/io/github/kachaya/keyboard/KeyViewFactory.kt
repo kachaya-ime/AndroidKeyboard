@@ -86,12 +86,12 @@ object KeyViewFactory {
         b.tag = config
 
         val isFunctional = config.code != KeyConfig.CODE_NONE
-        val bgRes = if (isFunctional) R.drawable.kb_bg_function_button_selector else R.drawable.kb_bg_character_button_selector
-        b.setBackgroundResource(bgRes)
+        val bgType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL
+        b.background = KeyDrawableFactory.createKeyDrawableByType(b.context, bgType)
 
         val themedContext = KeyboardThemeManager.getThemedContext(b.context)
-        val textColorRes = if (isFunctional) R.color.kb_function_button_fg else R.color.kb_character_button_fg
-        val textColor = ContextCompat.getColor(themedContext, textColorRes)
+        val palette = KeyboardPalette.from(b.context)
+        val textColor = if (isFunctional) palette.keyText else palette.keyText
         b.setTextColor(textColor)
 
         // キートップアイコンの解決
@@ -123,9 +123,9 @@ object KeyViewFactory {
      * キーボタンのラベルテキストを設定し、文字数に応じて適切なフォントサイズ（2文字以上は12sp、1文字以下は22sp）を適用します。
      *
      * @param b 対象の Button
-     * @param label 設定するラベル文字列
+     * @param label 設定するラベル文字列（CharSequence または Spannable）
      */
-    fun updateKeyLabel(b: Button?, label: String?) {
+    fun updateKeyLabel(b: Button?, label: CharSequence?) {
         if (b == null) return
         b.text = label
         val textSizeSp = if (label != null && label.length >= 2) 12f else 22f

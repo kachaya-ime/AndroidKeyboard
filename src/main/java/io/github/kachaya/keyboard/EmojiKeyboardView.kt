@@ -35,6 +35,7 @@ class EmojiKeyboardView @JvmOverloads constructor(
     private var emojiGroups: Map<String, List<EmojiParser.Item>>
     private var groupKeys: List<String>
     private var currentGroup: String? = null
+    private var selectedEmojiIndex: Int = -1
     private val categoryBarLayout: LinearLayout
     private val categoryScroll: HorizontalScrollView
     private val viewPager: ViewPager2
@@ -86,7 +87,7 @@ class EmojiKeyboardView @JvmOverloads constructor(
                 setMargins(closeMarginH, 4, closeMarginH, 4)
             }
             setOnClickListener { v ->
-                performHapticFeedback(v)
+                performKeyFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
                 onClose?.invoke()
             }
         }
@@ -109,6 +110,8 @@ class EmojiKeyboardView @JvmOverloads constructor(
                     super.onPageSelected(position)
                     if (position in groupKeys.indices) {
                         currentGroup = groupKeys[position]
+                        selectedEmojiIndex = -1
+                        pagerAdapter.updateSelection(position, -1)
                         updateCategorySelection()
                     }
                 }
@@ -118,10 +121,6 @@ class EmojiKeyboardView @JvmOverloads constructor(
         addView(viewPager, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.0f))
 
         initCategories()
-    }
-
-    override fun performHapticFeedback(v: View) {
-        // 絵文字ピッカーでは振動フィードバックを行わない
     }
 
     override fun performClick(): Boolean {
@@ -181,7 +180,7 @@ class EmojiKeyboardView @JvmOverloads constructor(
                     setMargins(marginH, 4, marginH, 4)
                 }
                 setOnClickListener { v ->
-                    performHapticFeedback(v)
+                    performKeyFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
                     switchToGroup(groupName)
                 }
             }
@@ -202,5 +201,49 @@ class EmojiKeyboardView @JvmOverloads constructor(
                 categoryScroll.post { categoryScroll.smoothScrollTo(btn.left - 50, 0) }
             }
         }
+    }
+
+    /**
+     * 物理キーボードの方向キー等で絵文字グリッド上の選択位置を移動します。
+     */
+    fun navigateSelection(dRow: Int, dCol: Int) {
+        val pageIndex = viewPager.currentItem
+        val group = groupKeys.getOrNull(pageIndex) ?: return
+        val items = emojiGroups[group].orEmpty()
+        if (items.isEmpty()) return
+
+        val nextIndex = if (selectedEmojiIndex < 0) {
+            0
+        } else {
+            val cols = EmojiPagerAdapter.SPAN_COUNT
+            (selectedEmojiIndex + dRow * cols + dCol).coerceIn(0, items.lastIndex)
+        }
+        selectedEmojiIndex = nextIndex
+        pagerAdapter.updateSelection(pageIndex, nextIndex)
+    }
+
+    /**
+     * 絵文字カテゴリを前後（delta = -1 / +1）に切り替えます。
+     */
+    fun navigateCategory(delta: Int) {
+        if (groupKeys.isEmpty()) return
+        val nextPage = (viewPager.currentItem + delta).coerceIn(0, groupKeys.lastIndex)
+        if (nextPage != viewPager.currentItem) {
+            viewPager.setCurrentItem(nextPage, true)
+        }
+    }
+
+    /**
+     * 現在選択中の絵文字を確定入力します。
+     *
+     * @return 確定できた場合は true
+     */
+    fun commitSelectedEmoji(): Boolean {
+        val pageIndex = viewPager.currentItem
+        val group = groupKeys.getOrNull(pageIndex) ?: return false
+        val items = emojiGroups[group].orEmpty()
+        val item = items.getOrNull(selectedEmojiIndex) ?: return false
+        onKeyAction?.invoke(KeyConfig(item.emoji))
+        return true
     }
 }

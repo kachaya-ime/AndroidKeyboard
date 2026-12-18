@@ -27,10 +27,10 @@
     "weight": 1.2,
     "rows": [
       [
-        { "s0": "", "s0Type": "BACKSPACE", "repeatable": true }
+        { "s0Type": "BACKSPACE", "repeatable": true }
       ],
       [
-        { "s0": "", "s0Type": "ENTER" }
+        { "s0Type": "ENTER" }
       ],
       [
         { "s0": "Space", "s0Type": "SPACE" }

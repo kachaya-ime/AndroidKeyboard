@@ -26,6 +26,12 @@
             android:summary="@string/kb_pref_haptic_summary"
             android:title="@string/kb_pref_haptic_title" />
 
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="sound_feedback"
+            android:summary="@string/kb_pref_sound_summary"
+            android:title="@string/kb_pref_sound_title" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

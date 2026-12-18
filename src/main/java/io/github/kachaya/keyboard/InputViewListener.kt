@@ -17,17 +17,26 @@ interface InputViewListener {
     /** 物理キーボードが接続されているかどうか */
     fun hasHardwareKeyboardConnected(): Boolean = false
 
+    /** 物理キーボード一体型（内蔵）端末のキーボードが接続されているかどうか */
+    fun isIntegratedHardKeyboardConnected(): Boolean = false
+
     /** フローティング候補表示が有効かどうか */
     fun isFloatingCandidateEnabled(): Boolean = false
 
     /** UI再同期や再描画のリクエスト通知 */
     fun requestUIUpdate() {}
 
+    /** カーソル位置のX座標（フローティングポップアップ用、任意） */
+    val cursorX: Float get() = Float.NaN
+
     /** カーソル位置のY座標上端（フローティングポップアップ用、任意） */
     val cursorTop: Float get() = 0f
 
     /** カーソル位置のY座標下端（フローティングポップアップ用、任意） */
     val cursorBottom: Float get() = 0f
+
+    /** カーソルアンカー座標情報が有効かどうか（任意） */
+    val isCursorAnchorValid: Boolean get() = (cursorBottom > 0f)
 
     /** カーソルが非表示状態かどうか（任意） */
     val isCursorInvisible: Boolean get() = false
