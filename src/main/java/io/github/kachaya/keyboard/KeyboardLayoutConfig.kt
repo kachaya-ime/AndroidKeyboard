@@ -16,8 +16,11 @@ interface KeyboardLayoutConfig {
     /**
      * 設定キー（例: "custom_qwerty_layout"）からレイアウト識別子（例: "qwerty"）に正規化します。
      */
-    fun normalizeLayoutName(prefKey: String): String =
-        if (prefKey.contains("tablet")) "tablet" else "qwerty"
+    fun normalizeLayoutName(prefKey: String): String = when {
+        prefKey.contains("tablet") -> "tablet"
+        prefKey.contains("builtin") -> "builtin"
+        else -> "qwerty"
+    }
 
     /**
      * デフォルトのレイアウトを読み込みます（ユーザー保存ファイルがない場合のフォールバック）。
