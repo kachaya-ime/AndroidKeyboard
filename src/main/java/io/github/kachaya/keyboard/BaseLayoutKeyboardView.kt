@@ -140,7 +140,8 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
                 } else {
                     val type = spec.getType(modeIdx)
                     val code = mapKeyTypeToCode(type)
-                    val iconRes = KeyIconResolver.getDrawableResId(code, currentEditorInfo)
+                    val defaultIconRes = spec.getIcon(modeIdx)
+                    val iconRes = KeyIconResolver.getDrawableResId(code, currentEditorInfo, defaultResId = defaultIconRes)
                     val isFunctional = code != KeyConfig.CODE_NONE
                     CanvasKey(
                         weight = spec.weight,
@@ -269,7 +270,8 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
                 val spec = key.tag as? KeySpec ?: continue
                 val type = spec.getType(modeIdx)
                 val code = mapKeyTypeToCode(type)
-                val iconRes = KeyIconResolver.getDrawableResId(code, currentEditorInfo)
+                val defaultIconRes = spec.getIcon(modeIdx)
+                val iconRes = KeyIconResolver.getDrawableResId(code, currentEditorInfo, defaultResId = defaultIconRes)
                 val isFunctional = code != KeyConfig.CODE_NONE
                 key.label = if (iconRes != 0) "" else spec.getText(modeIdx)
                 key.iconResId = iconRes
@@ -283,7 +285,7 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         val modeIdx = resolveCurrentModeIndex()
         val text = spec.getText(modeIdx)
         val type = spec.getType(modeIdx)
-        val code = KeyConfigActionMapper.mapKeyTypeToCode(type)
+        val code = mapKeyTypeToCode(type)
         val config = KeyConfig(label = text, weight = spec.weight, code = code)
         onKeyAction?.invoke(config)
     }

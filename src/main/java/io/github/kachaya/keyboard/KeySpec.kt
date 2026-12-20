@@ -26,7 +26,9 @@ data class KeySpec(
     val repeatable: Boolean = false,
     val drawableResId: Int = 0,
     val modesText: Map<Int, String> = emptyMap(),
-    val modesType: Map<Int, KeyType> = emptyMap()
+    val modesType: Map<Int, KeyType> = emptyMap(),
+    val modesIcon: Map<Int, Int> = emptyMap(),
+    val modesIconName: Map<Int, String> = emptyMap()
 ) {
     constructor(
         text: String,
@@ -117,6 +119,22 @@ data class KeySpec(
             3 -> ctrlType
             else -> normalType
         }
+    }
+
+
+
+    fun getIcon(mode: QwertyMode): Int = getIcon(mode.ordinal)
+
+    fun getIcon(modeIndex: Int): Int {
+        modesIcon[modeIndex]?.let { if (it != 0) return it }
+        return drawableResId
+    }
+
+    fun getIconName(mode: QwertyMode): String = getIconName(mode.ordinal)
+
+    fun getIconName(modeIndex: Int): String {
+        modesIconName[modeIndex]?.let { if (it.isNotEmpty()) return it }
+        return ""
     }
 
     fun getText(mode: QwertyMode): String = getText(mode.ordinal)

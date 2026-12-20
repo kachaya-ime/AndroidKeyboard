@@ -127,24 +127,6 @@ class NikoKeyboardView @JvmOverloads constructor(
         val layout = unifiedLayout ?: return
         val modeIdx = activeModeIndex
         val isStage2 = modeIdx in 1..10
-        val targetTypeForMode = when (modeIdx) {
-            1 -> KeyType.TO_S1
-            2 -> KeyType.TO_S2
-            3 -> KeyType.TO_S3
-            4 -> KeyType.TO_S4
-            5 -> KeyType.TO_S5
-            6 -> KeyType.TO_S6
-            7 -> KeyType.TO_S7
-            8 -> KeyType.TO_S8
-            9 -> KeyType.TO_S9
-            10 -> KeyType.TO_S10
-            11 -> KeyType.TO_S11
-            12 -> KeyType.TO_S12
-            13 -> KeyType.TO_S13
-            14 -> KeyType.TO_S14
-            15 -> KeyType.TO_S15
-            else -> null
-        }
 
         val rows = layout.map { rowSpec ->
             rowSpec.map { spec ->
@@ -153,7 +135,7 @@ class NikoKeyboardView @JvmOverloads constructor(
                 if (modeType == KeyType.GAP) {
                     CanvasKey(weight = spec.weight, isGap = true)
                 } else {
-                    val isCurrentActiveRowKey = isStage2 && spec.getType(0) == targetTypeForMode
+                    val isCurrentActiveRowKey = isStage2 && spec.getType(0).toLayerIndex == modeIdx
                     val isActionKey = !(modeType.isNikoKey || modeType == KeyType.NIKO_GUIDE_CHAR) &&
                             modeType != KeyType.CHARACTER
                     val bgType = when {
@@ -165,7 +147,8 @@ class NikoKeyboardView @JvmOverloads constructor(
                         normalText = modeText,
                         normalType = modeType
                     )
-                    val iconRes = KeyIconResolver.getDrawableResId(modeType, currentEditorInfo, spec.drawableResId)
+                    val defaultIconRes = spec.getIcon(modeIdx)
+                    val iconRes = KeyIconResolver.getDrawableResId(modeType, currentEditorInfo, defaultIconRes)
                     val label: CharSequence = when {
                         iconRes != 0 -> ""
                         modeType == KeyType.NIKO_LANG -> KeyTextBuilder.buildInputModeKeyText(context, currentInputMode)
@@ -192,19 +175,20 @@ class NikoKeyboardView @JvmOverloads constructor(
 
     private fun handleKeyDown(key: CanvasKey, pointerId: Int) {
         val spec = key.tag as? KeySpec ?: return
-        performKeyFeedback(gridView, spec.normalType)
+        val modeIdx = activeModeIndex
+        performKeyFeedback(gridView, spec.getType(modeIdx))
 
         if (spec.repeatable) {
             stopRepeat()
             val runnable = object : Runnable {
                 override fun run() {
-                    dispatchKeyAction(spec.normalText, spec.normalType)
+                    dispatchKeyAction(spec, modeIdx)
                     repeatHandler.postDelayed(this, 50)
                 }
             }
             repeatRunnable = runnable
             repeatPointerId = pointerId
-            dispatchKeyAction(spec.normalText, spec.normalType)
+            dispatchKeyAction(spec, modeIdx)
             repeatHandler.postDelayed(runnable, 500)
         }
     }
@@ -217,7 +201,7 @@ class NikoKeyboardView @JvmOverloads constructor(
         val targetSpec = targetKey?.tag as? KeySpec ?: return
         val initialSpec = initialKey?.tag as? KeySpec
         if (!(targetKey === initialKey && initialSpec?.repeatable == true && hadRepeat)) {
-            dispatchKeyAction(targetSpec.normalText, targetSpec.normalType)
+            dispatchKeyAction(targetSpec, activeModeIndex)
         }
     }
 
@@ -229,28 +213,11 @@ class NikoKeyboardView @JvmOverloads constructor(
         repeatPointerId = -1
     }
 
-    private fun dispatchKeyAction(modeText: String, modeType: KeyType) {
-        // モード変更アクション (S0..S15) の判定
-        val nextMode = when (modeType) {
-            KeyType.TO_S0 -> 0
-            KeyType.TO_S1 -> 1
-            KeyType.TO_S2 -> 2
-            KeyType.TO_S3 -> 3
-            KeyType.TO_S4 -> 4
-            KeyType.TO_S5 -> 5
-            KeyType.TO_S6 -> 6
-            KeyType.TO_S7 -> 7
-            KeyType.TO_S8 -> 8
-            KeyType.TO_S9 -> 9
-            KeyType.TO_S10 -> 10
-            KeyType.TO_S11 -> 11
-            KeyType.TO_S12 -> 12
-            KeyType.TO_S13 -> 13
-            KeyType.TO_S14 -> 14
-            KeyType.TO_S15 -> 15
-            else -> null
-        }
+    private fun dispatchKeyAction(spec: KeySpec, modeIdx: Int) {
+        val modeText = spec.getText(modeIdx)
+        val modeType = spec.getType(modeIdx)
 
+        val nextMode = modeType.toLayerIndex
         if (nextMode != null) {
             currentModeIndex = nextMode
             return

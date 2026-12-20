@@ -110,4 +110,31 @@ class KeyboardLayoutParserTest {
         assertEquals("1", key.getText(11))
         assertEquals(KeyType.CHARACTER, key.getType(11))
     }
+
+    @Test
+    fun parse_sModeIcons_correctlyParsesIconNameAndSerializesToJson() {
+        val jsonString = """
+            {
+              "name": "IconTestLayout",
+              "rows": [
+                [
+                  { "s0Icon": "kb_ic_emoji_emotions_24", "s0Type": "EMOJI", "s1Icon": "kb_backspace_24px" }
+                ]
+              ]
+            }
+        """.trimIndent()
+
+        val layout = KeyboardLayoutParser.parse(jsonString = jsonString)
+
+        assertEquals(1, layout.size)
+        val row = layout[0]
+        val key = row[0]
+
+        assertEquals("kb_ic_emoji_emotions_24", key.getIconName(0))
+        assertEquals("kb_backspace_24px", key.getIconName(1))
+
+        val jsonOutput = KeyboardLayoutParser.toJson("IconTestLayout", layout)
+        assertTrue(jsonOutput.contains("\"s0Icon\": \"kb_ic_emoji_emotions_24\""))
+        assertTrue(jsonOutput.contains("\"s1Icon\": \"kb_backspace_24px\""))
+    }
 }

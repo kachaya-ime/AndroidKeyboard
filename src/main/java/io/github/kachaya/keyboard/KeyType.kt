@@ -60,6 +60,27 @@ enum class KeyType {
     TO_S14,
     TO_S15;
 
+    val toLayerIndex: Int?
+        get() = when (this) {
+            TO_S0 -> 0
+            TO_S1 -> 1
+            TO_S2 -> 2
+            TO_S3 -> 3
+            TO_S4 -> 4
+            TO_S5 -> 5
+            TO_S6 -> 6
+            TO_S7 -> 7
+            TO_S8 -> 8
+            TO_S9 -> 9
+            TO_S10 -> 10
+            TO_S11 -> 11
+            TO_S12 -> 12
+            TO_S13 -> 13
+            TO_S14 -> 14
+            TO_S15 -> 15
+            else -> null
+        }
+
     val isNikoKey: Boolean
         get() = this in NIKO_KEY_0..NIKO_KEY_9
 

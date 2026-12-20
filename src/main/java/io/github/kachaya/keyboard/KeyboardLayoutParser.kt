@@ -142,15 +142,29 @@ object KeyboardLayoutParser {
 
                 val modesTextMap = mutableMapOf<Int, String>()
                 val modesTypeMap = mutableMapOf<Int, KeyType>()
+                val modesIconMap = mutableMapOf<Int, Int>()
+                val modesIconNameMap = mutableMapOf<Int, String>()
 
                 for (m in 0..15) {
                     val hasText = keyObj.has("s$m")
                     val hasType = keyObj.has("s${m}Type")
-                    if (hasText || hasType) {
+                    val hasIcon = keyObj.has("s${m}Icon")
+
+                    if (hasText || hasType || hasIcon) {
                         modesTextMap[m] = keyObj.optString("s$m", "")
                     }
                     if (hasType) {
                         modesTypeMap[m] = parseKeyType(keyObj.optString("s${m}Type"))
+                    }
+                    if (hasIcon) {
+                        val modeIconName = keyObj.optString("s${m}Icon", "")
+                        if (modeIconName.isNotEmpty()) {
+                            modesIconNameMap[m] = modeIconName
+                            val resId = if (context != null) {
+                                context.resources.getIdentifier(modeIconName, "drawable", context.packageName)
+                            } else 0
+                            modesIconMap[m] = resId
+                        }
                     }
                 }
 
@@ -168,7 +182,9 @@ object KeyboardLayoutParser {
                     repeatable = repeatable,
                     drawableResId = drawableResId,
                     modesText = modesTextMap,
-                    modesType = modesTypeMap
+                    modesType = modesTypeMap,
+                    modesIcon = modesIconMap,
+                    modesIconName = modesIconNameMap
                 )
                 rowSpecs.add(keySpec)
             }
@@ -189,17 +205,22 @@ object KeyboardLayoutParser {
             val rowArray = JSONArray()
             for (spec in row) {
                 val obj = JSONObject()
-                if (spec.modesText.isNotEmpty() || spec.modesType.isNotEmpty()) {
-                    val allKeys = spec.modesText.keys + spec.modesType.keys
+                if (spec.modesText.isNotEmpty() || spec.modesType.isNotEmpty() || spec.modesIconName.isNotEmpty()) {
+                    val allKeys = spec.modesText.keys + spec.modesType.keys + spec.modesIconName.keys
                     for (m in allKeys.sorted()) {
                         val text = spec.modesText[m]
                         val type = spec.modesType[m]
+                        val iconName = spec.modesIconName[m]
 
                         if (!text.isNullOrEmpty()) {
                             obj.put("s$m", text)
                         }
                         if (type != null) {
-                            obj.put("s${m}Type", type.name)
+                            val typeName = type.toLayerIndex?.let { "S$it" } ?: type.name
+                            obj.put("s${m}Type", typeName)
+                        }
+                        if (!iconName.isNullOrEmpty()) {
+                            obj.put("s${m}Icon", iconName)
                         }
                     }
                 } else {
@@ -208,10 +229,22 @@ object KeyboardLayoutParser {
                     if (spec.symbolText.isNotEmpty() && spec.symbolText != spec.normalText) obj.put("symbol", spec.symbolText)
                     if (spec.ctrlText.isNotEmpty() && spec.ctrlText != spec.normalText) obj.put("ctrl", spec.ctrlText)
 
-                    if (spec.normalType != KeyType.CHARACTER) obj.put("normalType", spec.normalType.name)
-                    if (spec.shiftType != spec.normalType) obj.put("shiftType", spec.shiftType.name)
-                    if (spec.symbolType != spec.normalType) obj.put("symbolType", spec.symbolType.name)
-                    if (spec.ctrlType != spec.normalType) obj.put("ctrlType", spec.ctrlType.name)
+                    if (spec.normalType != KeyType.CHARACTER) {
+                        val typeName = spec.normalType.toLayerIndex?.let { "S$it" } ?: spec.normalType.name
+                        obj.put("normalType", typeName)
+                    }
+                    if (spec.shiftType != spec.normalType) {
+                        val typeName = spec.shiftType.toLayerIndex?.let { "S$it" } ?: spec.shiftType.name
+                        obj.put("shiftType", typeName)
+                    }
+                    if (spec.symbolType != spec.normalType) {
+                        val typeName = spec.symbolType.toLayerIndex?.let { "S$it" } ?: spec.symbolType.name
+                        obj.put("symbolType", typeName)
+                    }
+                    if (spec.ctrlType != spec.normalType) {
+                        val typeName = spec.ctrlType.toLayerIndex?.let { "S$it" } ?: spec.ctrlType.name
+                        obj.put("ctrlType", typeName)
+                    }
                 }
 
                 if (spec.weight != 1.0f) obj.put("weight", spec.weight.toDouble())
@@ -229,22 +262,22 @@ object KeyboardLayoutParser {
     private fun parseKeyType(typeName: String): KeyType {
         val upper = typeName.uppercase()
         val mapped = when (upper) {
-            "S0" -> KeyType.TO_S0
-            "S1" -> KeyType.TO_S1
-            "S2" -> KeyType.TO_S2
-            "S3" -> KeyType.TO_S3
-            "S4" -> KeyType.TO_S4
-            "S5" -> KeyType.TO_S5
-            "S6" -> KeyType.TO_S6
-            "S7" -> KeyType.TO_S7
-            "S8" -> KeyType.TO_S8
-            "S9" -> KeyType.TO_S9
-            "S10" -> KeyType.TO_S10
-            "S11" -> KeyType.TO_S11
-            "S12" -> KeyType.TO_S12
-            "S13" -> KeyType.TO_S13
-            "S14" -> KeyType.TO_S14
-            "S15" -> KeyType.TO_S15
+            "S0", "TO_S0" -> KeyType.TO_S0
+            "S1", "TO_S1" -> KeyType.TO_S1
+            "S2", "TO_S2" -> KeyType.TO_S2
+            "S3", "TO_S3" -> KeyType.TO_S3
+            "S4", "TO_S4" -> KeyType.TO_S4
+            "S5", "TO_S5" -> KeyType.TO_S5
+            "S6", "TO_S6" -> KeyType.TO_S6
+            "S7", "TO_S7" -> KeyType.TO_S7
+            "S8", "TO_S8" -> KeyType.TO_S8
+            "S9", "TO_S9" -> KeyType.TO_S9
+            "S10", "TO_S10" -> KeyType.TO_S10
+            "S11", "TO_S11" -> KeyType.TO_S11
+            "S12", "TO_S12" -> KeyType.TO_S12
+            "S13", "TO_S13" -> KeyType.TO_S13
+            "S14", "TO_S14" -> KeyType.TO_S14
+            "S15", "TO_S15" -> KeyType.TO_S15
             "SHIFT" -> KeyType.SHIFT
             "SYMBOL" -> KeyType.SYMBOL
             "NORMAL" -> KeyType.NORMAL
