@@ -28,6 +28,14 @@ object KeyConfigActionMapper {
                 KeyConfig.CODE_BACKSPACE -> if (isControl) InputEvent.ControlKey(KeyEvent.KEYCODE_DEL) else InputEvent.FunctionalKey(KeyEvent.KEYCODE_DEL, isShifted)
                 KeyConfig.CODE_ENTER -> if (isControl) InputEvent.ControlKey(KeyEvent.KEYCODE_ENTER) else InputEvent.FunctionalKey(KeyEvent.KEYCODE_ENTER, isShifted)
                 KeyConfig.CODE_SPACE -> if (isControl) InputEvent.ControlKey(KeyEvent.KEYCODE_SPACE) else InputEvent.FunctionalKey(KeyEvent.KEYCODE_SPACE, isShifted)
+                KeyConfig.CODE_SETTINGS -> InputEvent.Command(InputEvent.CommandType.LAUNCH_SETTINGS)
+                KeyConfig.CODE_CLAUSE_SHRINK -> InputEvent.Command(InputEvent.CommandType.CLAUSE_SHRINK)
+                KeyConfig.CODE_CLAUSE_EXTEND -> InputEvent.Command(InputEvent.CommandType.CLAUSE_EXTEND)
+                KeyConfig.CODE_PREV_CLAUSE -> InputEvent.Command(InputEvent.CommandType.PREV_CLAUSE)
+                KeyConfig.CODE_NEXT_CLAUSE -> InputEvent.Command(InputEvent.CommandType.NEXT_CLAUSE)
+                KeyConfig.CODE_PREV_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.PREV_CANDIDATE)
+                KeyConfig.CODE_NEXT_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.NEXT_CANDIDATE)
+                KeyConfig.CODE_COMMIT_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.COMMIT_CANDIDATE)
                 else -> null
             }
         }
@@ -94,6 +102,7 @@ object KeyConfigActionMapper {
         KeyType.TO_S13 -> KeyConfig.CODE_MODE_13
         KeyType.TO_S14 -> KeyConfig.CODE_MODE_14
         KeyType.TO_S15 -> KeyConfig.CODE_MODE_15
+        KeyType.SETTINGS -> KeyConfig.CODE_SETTINGS
         else -> KeyConfig.CODE_NONE
     }
 
@@ -128,6 +137,7 @@ object KeyConfigActionMapper {
         KeyConfig.CODE_MODE_13 -> KeyType.TO_S13
         KeyConfig.CODE_MODE_14 -> KeyType.TO_S14
         KeyConfig.CODE_MODE_15 -> KeyType.TO_S15
+        KeyConfig.CODE_SETTINGS -> KeyType.SETTINGS
         else -> KeyType.CHARACTER
     }
 }

@@ -55,11 +55,11 @@ object KeyboardLayoutRegistry {
     val builtinProvider: KeyboardLayoutProvider = object : KeyboardLayoutProvider {
         override val layoutId: String = "builtin"
         override val displayName: String = "物理キーボード一体型"
-        override val rowCount: Int = 2
-        private var currentView: BaseLayoutKeyboardView.Builtin? = null
+        override val rowCount: Int = 1
+        private var currentView: SymbolKeyboardView? = null
 
         override fun createContainer(context: Context, rowHeight: Int, onAction: (InputEvent) -> Unit): View {
-            return BaseLayoutKeyboardView.Builtin(context).apply {
+            return SymbolKeyboardView(context, layoutName = "builtin").apply {
                 this.rowHeight = rowHeight
                 currentView = this
             }
@@ -81,19 +81,6 @@ object KeyboardLayoutRegistry {
 
         override fun createContainer(context: Context, rowHeight: Int, onAction: (InputEvent) -> Unit): View {
             return EmojiKeyboardView(context).apply {
-                this.rowHeight = rowHeight
-            }
-        }
-    }
-
-    /** Symbol 記号パレット・記号バープロバイダ */
-    val symbolsProvider: KeyboardLayoutProvider = object : KeyboardLayoutProvider {
-        override val layoutId: String = "symbols"
-        override val displayName: String = "記号バー"
-        override val rowCount: Int = 1
-
-        override fun createContainer(context: Context, rowHeight: Int, onAction: (InputEvent) -> Unit): View {
-            return SymbolKeyboardView(context).apply {
                 this.rowHeight = rowHeight
             }
         }
@@ -144,7 +131,6 @@ object KeyboardLayoutRegistry {
         "builtin" to builtinProvider,
         "niko" to nikoProvider,
         "stroke" to strokeProvider,
-        "symbols" to symbolsProvider,
         "emoji" to emojiProvider,
         "none" to noneProvider
     )
@@ -187,7 +173,6 @@ object KeyboardLayoutRegistry {
      */
     val userSelectableProviders: List<KeyboardLayoutProvider>
         get() = activeUserSelectableProviders ?: listOf(
-            symbolsProvider,
             qwertyProvider,
             tabletProvider,
             builtinProvider,

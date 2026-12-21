@@ -84,19 +84,33 @@ class CandidateBarController(
             keyFeedbackHelper.performFeedback(v, KeyFeedbackHelper.FeedbackType.STANDARD)
             onOpenSettingsClicked?.invoke()
         }
-        updateExpandButtonIcon(R.drawable.kb_expand_all_24px)
+        refreshToolbarButtonIcons()
+    }
+
+    /**
+     * ツールバー上の展開ボタンおよび設定ボタンのベクターアイコンを現在のテーマ色で更新します。
+     */
+    fun refreshToolbarButtonIcons() {
+        val expandResId = if (isExpanded) R.drawable.kb_collapse_all_24px else R.drawable.kb_expand_all_24px
+        updateButtonIcon(btnExpandCandidates, expandResId)
+        updateButtonIcon(btnOpenSettings, R.drawable.kb_settings_24px)
     }
 
     private fun updateExpandButtonIcon(resId: Int) {
-        val btn = btnExpandCandidates ?: return
-        btn.text = ""
-        val drawable = ContextCompat.getDrawable(context, resId)?.mutate() ?: return
-        val textColor = ContextCompat.getColor(context, R.color.kb_function_button_fg)
+        updateButtonIcon(btnExpandCandidates, resId)
+    }
+
+    private fun updateButtonIcon(btn: Button?, resId: Int) {
+        val target = btn ?: return
+        target.text = ""
+        val themedContext = KeyboardThemeManager.getThemedContext(context)
+        val drawable = ContextCompat.getDrawable(themedContext, resId)?.mutate() ?: return
+        val textColor = ContextCompat.getColor(themedContext, R.color.kb_function_button_fg)
         DrawableCompat.setTint(drawable, textColor)
 
         val iconSize = (20f * context.resources.displayMetrics.density).toInt()
         drawable.setBounds(0, 0, iconSize, iconSize)
-        btn.setCompoundDrawables(drawable, null, null, null)
+        target.setCompoundDrawables(drawable, null, null, null)
     }
 
     /**

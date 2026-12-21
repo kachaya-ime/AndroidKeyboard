@@ -1,6 +1,7 @@
 package io.github.kachaya.keyboard
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -10,6 +11,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceManager
 
 /**
  * 物理キーボード設定サブ画面のフラグメントクラスです。
@@ -19,12 +21,22 @@ class PhysicalKeyboardSettingsFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.kb_preferences_physical_keyboard, rootKey)
 
+        KeyboardLayoutPreferenceHelper.setupPreference(
+            preference = findPreference(KeyboardPrefKeys.current.physicalKeyboardType),
+            defaultLayoutId = "none"
+        )
+
         setupKeyPref(PhysicalKeyBinding.KEY_TOGGLE_EN_JP, "日英切り替えキー")
         setupKeyPref(PhysicalKeyBinding.KEY_JAPANESE_MODE, "日本語モード変更キー")
         setupKeyPref(PhysicalKeyBinding.KEY_ENGLISH_MODE, "英語モード変更キー")
 
         setupShortcutCustomizerPref()
         updateKeyPrefEnabledState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateShortcutCustomizerSummary()
     }
 
     private fun setupShortcutCustomizerPref() {
@@ -34,11 +46,24 @@ class PhysicalKeyboardSettingsFragment : PreferenceFragmentCompat() {
             category?.isVisible = false
         } else {
             category?.isVisible = true
-            findPreference<Preference>("ctrl_shortcut_customizer")?.setOnPreferenceClickListener {
-                handler(requireContext())
-                true
+            findPreference<Preference>("ctrl_shortcut_customizer")?.let { pref ->
+                updateShortcutCustomizerSummary()
+                pref.setOnPreferenceClickListener {
+                    handler(requireContext())
+                    true
+                }
             }
         }
+    }
+
+    private fun updateShortcutCustomizerSummary() {
+        val pref = findPreference<Preference>("ctrl_shortcut_customizer") ?: return
+        val context = context ?: return
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val customJson = prefs.getString("pref_key_shortcuts_json", null)
+        val items = KeyShortcutItem.fromJsonString(customJson, context)
+        val customCount = items.count { !it.isReserved && it.actionId != "none" }
+        pref.summary = "Ctrlキーや特殊キーとの組み合わせを定義 (全 ${items.size} 件 / 設定中: ${customCount} 件)"
     }
 
     private fun updateKeyPrefEnabledState() {
@@ -121,8 +146,10 @@ class PhysicalKeyboardSettingsFragment : PreferenceFragmentCompat() {
     }
 
     companion object {
-        /** ホスト IME 固有のショートカットカスタマイズ画面を起動するためのコールバック（未設定時は項目を非表示） */
-        var onShortcutCustomizerClick: ((Context) -> Unit)? = null
+        /** ホスト IME 固有のショートカットカスタマイズ画面を起動するためのコールバック */
+        var onShortcutCustomizerClick: ((Context) -> Unit)? = { context ->
+            context.startActivity(Intent(context, KeyShortcutListActivity::class.java))
+        }
 
         private val MODIFIER_KEY_CODES = setOf(
             KeyEvent.KEYCODE_FUNCTION,

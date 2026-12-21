@@ -3,33 +3,26 @@
   "rows": [
     [
       {
-        "normal": "esc",
-        "normalType": "ESC"
+        "s0": "esc",
+        "s0Type": "ESC",
+        "s1": "tab",
+        "s1Type": "TAB"
       },
-      { "normal": "~" },
-      { "normal": "$" },
-      { "normal": "%" },
-      { "normal": "&" },
-      { "normal": "^" },
-      { "normal": "=" },
-      { "normal": "|" },
-      { "normal": "\\" },
-      { "normal": "." }
-    ],
-    [
+      { "s0": "~", "s1": "`" },
+      { "s0": "$", "s1": ";" },
+      { "s0": "%", "s1": "<" },
+      { "s0": "&", "s1": ">" },
+      { "s0": "^", "s1": "[" },
+      { "s0": "=", "s1": "]" },
+      { "s0": "|", "s1": "{" },
+      { "s0": "\\", "s1": "}" },
+      { "s0": ".", "s1": "-" },
       {
-        "normal": "tab",
-        "normalType": "TAB"
-      },
-      { "normal": "`" },
-      { "normal": ";" },
-      { "normal": "<" },
-      { "normal": ">" },
-      { "normal": "[" },
-      { "normal": "]" },
-      { "normal": "{" },
-      { "normal": "}" },
-      { "normal": "-" }
+        "s0Type": "S1",
+        "s0Icon": "kb_cycle_24px",
+        "s1Type": "S0",
+        "s1Icon": "kb_cycle_24px"
+      }
     ]
   ]
 }

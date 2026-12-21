@@ -137,4 +137,91 @@ class KeyboardLayoutParserTest {
         assertTrue(jsonOutput.contains("\"s0Icon\": \"kb_ic_emoji_emotions_24\""))
         assertTrue(jsonOutput.contains("\"s1Icon\": \"kb_backspace_24px\""))
     }
+
+    @Test
+    fun settingsAction_roundTripsJsonMapsToLaunchSettingsAndResolvesIcon() {
+        val jsonString = """
+            {
+              "name": "SettingsTestLayout",
+              "rows": [
+                [
+                  { "normalType": "SETTINGS" }
+                ]
+              ]
+            }
+        """.trimIndent()
+
+        val layout = KeyboardLayoutParser.parse(jsonString = jsonString)
+        assertEquals(1, layout.size)
+        val settingsKey = layout[0][0]
+        assertEquals(KeyType.SETTINGS, settingsKey.normalType)
+
+        val jsonOutput = KeyboardLayoutParser.toJson("SettingsTestLayout", layout)
+        assertTrue(jsonOutput.contains("\"normalType\": \"SETTINGS\""))
+
+        assertEquals("SETTINGS", KeyConfig.codeToString(KeyConfig.CODE_SETTINGS))
+        assertEquals(KeyConfig.CODE_SETTINGS, KeyConfig.stringToCode("SETTINGS"))
+        assertEquals(KeyConfig.CODE_SETTINGS, KeyConfigActionMapper.mapKeyTypeToCode(KeyType.SETTINGS))
+        assertEquals(KeyType.SETTINGS, KeyConfigActionMapper.mapCodeToKeyType(KeyConfig.CODE_SETTINGS))
+
+        val event = KeyConfigActionMapper.map(KeyConfig(KeyConfig.CODE_SETTINGS), null)
+        assertEquals(InputEvent.Command(InputEvent.CommandType.LAUNCH_SETTINGS), event)
+
+        assertEquals(R.drawable.kb_settings_24px, KeyIconResolver.getDrawableResId(KeyConfig.CODE_SETTINGS))
+        assertEquals(R.drawable.kb_settings_24px, KeyIconResolver.getDrawableResId(KeyType.SETTINGS))
+    }
+
+    @Test
+    fun clauseOperations_codeAndEventMapping() {
+        assertEquals("CLAUSE_SHRINK", KeyConfig.codeToString(KeyConfig.CODE_CLAUSE_SHRINK))
+        assertEquals(KeyConfig.CODE_CLAUSE_SHRINK, KeyConfig.stringToCode("CLAUSE_SHRINK"))
+        assertEquals(
+            InputEvent.Command(InputEvent.CommandType.CLAUSE_SHRINK),
+            KeyConfigActionMapper.map(KeyConfig(KeyConfig.CODE_CLAUSE_SHRINK), null)
+        )
+
+        assertEquals("CLAUSE_EXTEND", KeyConfig.codeToString(KeyConfig.CODE_CLAUSE_EXTEND))
+        assertEquals(KeyConfig.CODE_CLAUSE_EXTEND, KeyConfig.stringToCode("CLAUSE_EXTEND"))
+        assertEquals(
+            InputEvent.Command(InputEvent.CommandType.CLAUSE_EXTEND),
+            KeyConfigActionMapper.map(KeyConfig(KeyConfig.CODE_CLAUSE_EXTEND), null)
+        )
+
+        assertEquals("PREV_CLAUSE", KeyConfig.codeToString(KeyConfig.CODE_PREV_CLAUSE))
+        assertEquals("NEXT_CLAUSE", KeyConfig.codeToString(KeyConfig.CODE_NEXT_CLAUSE))
+        assertEquals("PREV_CANDIDATE", KeyConfig.codeToString(KeyConfig.CODE_PREV_CANDIDATE))
+        assertEquals("NEXT_CANDIDATE", KeyConfig.codeToString(KeyConfig.CODE_NEXT_CANDIDATE))
+        assertEquals("COMMIT_CANDIDATE", KeyConfig.codeToString(KeyConfig.CODE_COMMIT_CANDIDATE))
+    }
+
+    @Test
+    fun builtinLayout_parsesSingleRowWithS0AndS1() {
+        val jsonString = """
+            {
+              "name": "Builtin",
+              "rows": [
+                [
+                  { "s0": "esc", "s0Type": "ESC", "s1": "tab", "s1Type": "TAB" },
+                  { "s0": "~", "s1": "`" }
+                ]
+              ]
+            }
+        """.trimIndent()
+
+        val layout = KeyboardLayoutParser.parse(jsonString = jsonString)
+        assertEquals(1, layout.size)
+        val row = layout[0]
+        assertEquals(2, row.size)
+
+        val escTabKey = row[0]
+        assertEquals("esc", escTabKey.getText(0))
+        assertEquals(KeyType.ESC, escTabKey.getType(0))
+        assertEquals("tab", escTabKey.getText(1))
+        assertEquals(KeyType.TAB, escTabKey.getType(1))
+
+        val tildeTildeKey = row[1]
+        assertEquals("~", tildeTildeKey.getText(0))
+        assertEquals("`", tildeTildeKey.getText(1))
+    }
 }
+

@@ -59,7 +59,8 @@ object KeyboardLayoutManager {
         KeyConfig(KeyConfig.CODE_SYM),
         KeyConfig(KeyConfig.CODE_ABC),
         KeyConfig(KeyConfig.CODE_GAP),
-        KeyConfig(KeyConfig.CODE_ESC)
+        KeyConfig(KeyConfig.CODE_ESC),
+        KeyConfig(KeyConfig.CODE_SETTINGS)
     )
 
     /** パレット用：Tablet特殊キー（Symキーを除外） */
@@ -75,7 +76,8 @@ object KeyboardLayoutManager {
         KeyConfig(KeyConfig.CODE_DOWN),
         KeyConfig(KeyConfig.CODE_RIGHT),
         KeyConfig(KeyConfig.CODE_GAP),
-        KeyConfig(KeyConfig.CODE_ESC)
+        KeyConfig(KeyConfig.CODE_ESC),
+        KeyConfig(KeyConfig.CODE_SETTINGS)
     )
 
     /** パレット用：英数字 */
@@ -85,11 +87,6 @@ object KeyboardLayoutManager {
     /** パレット用：記号（QWERTYカスタマイズ用。数字を含む標準的なセット） */
     val PALETTE_SYMBOL_KEYS: List<KeyConfig> =
         "0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~¥".map { KeyConfig(it.toString()) } +
-                KeyConfig(KeyConfig.CODE_ESC)
-
-    /** パレット用：記号バー専用（物理キーボードにない記号やESCを補完するための最小限の ASCII セット） */
-    val PALETTE_SYMBOL_BAR_KEYS: List<KeyConfig> =
-        "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~¥".map { KeyConfig(it.toString()) } +
                 KeyConfig(KeyConfig.CODE_ESC)
 
     /**
@@ -189,12 +186,6 @@ object KeyboardLayoutManager {
      */
     fun getSymbolKeysPalette(targetPrefKey: String?): List<KeyConfig> =
         layoutConfig.getSymbolKeysPalette(targetPrefKey ?: "qwerty")
-
-    /**
-     * 指定されたターゲットレイアウトキーが記号バー（単一モード構成）かどうかを返します。
-     */
-    fun isSymbolBar(targetPrefKey: String?): Boolean =
-        layoutConfig.isSymbolBar(targetPrefKey ?: "")
 
     /**
      * 指定されたターゲットレイアウトキーが「記号」サブモード（3モード構成）を持つかどうかを返します。

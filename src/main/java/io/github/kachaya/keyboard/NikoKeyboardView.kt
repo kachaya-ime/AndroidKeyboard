@@ -270,6 +270,7 @@ class NikoKeyboardView @JvmOverloads constructor(
             }
 
             KeyType.EMOJI -> onAction?.invoke(InputEvent.Command(InputEvent.CommandType.TOGGLE_EMOJI_PICKER))
+            KeyType.SETTINGS -> onAction?.invoke(InputEvent.Command(InputEvent.CommandType.LAUNCH_SETTINGS))
             KeyType.DPAD_LEFT -> onAction?.invoke(InputEvent.FunctionalKey(KeyEvent.KEYCODE_DPAD_LEFT))
             KeyType.DPAD_RIGHT -> onAction?.invoke(InputEvent.FunctionalKey(KeyEvent.KEYCODE_DPAD_RIGHT))
             KeyType.DPAD_UP -> onAction?.invoke(InputEvent.FunctionalKey(KeyEvent.KEYCODE_DPAD_UP))

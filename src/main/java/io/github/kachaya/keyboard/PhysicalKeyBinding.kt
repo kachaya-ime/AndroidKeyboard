@@ -174,8 +174,8 @@ data class PhysicalKeyBinding(
             KeyEvent.KEYCODE_MUHENKAN -> "無変換"
             KeyEvent.KEYCODE_RO -> "ろ (\\ / _)"
             KeyEvent.KEYCODE_YEN -> "¥ (|)"
-            223 -> "ひらがな" // KeyEvent.KEYCODE_JAPANESE_HIRAGANA
-            224 -> "カタカナ" // KeyEvent.KEYCODE_JAPANESE_KATAKANA
+            223 -> "ひらがな" // KeyEvent.KEYCODE_JAPANESE_HIRAGANA（API33,Android13）
+            224 -> "カタカナ" // KeyEvent.KEYCODE_JAPANESE_KATAKANA（API33,Android13）
             KeyEvent.KEYCODE_LANGUAGE_SWITCH -> "言語切替"
 
             // --- リモコンカラーボタンキー ---

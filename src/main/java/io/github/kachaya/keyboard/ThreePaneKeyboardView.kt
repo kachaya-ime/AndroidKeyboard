@@ -199,25 +199,7 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
         }
     }
 
-    private fun mapKeyTypeToCode(type: KeyType): Int {
-        return when (type) {
-            KeyType.BACKSPACE -> KeyConfig.CODE_BACKSPACE
-            KeyType.ENTER -> KeyConfig.CODE_ENTER
-            KeyType.SPACE -> KeyConfig.CODE_SPACE
-            KeyType.SHIFT -> KeyConfig.CODE_SHIFT
-            KeyType.SYMBOL -> KeyConfig.CODE_SYM
-            KeyType.NORMAL -> KeyConfig.CODE_ABC
-            KeyType.CTRL -> KeyConfig.CODE_CTRL
-            KeyType.ESC -> KeyConfig.CODE_ESC
-            KeyType.TAB -> KeyConfig.CODE_TAB
-            KeyType.DPAD_LEFT -> KeyConfig.CODE_LEFT
-            KeyType.DPAD_RIGHT -> KeyConfig.CODE_RIGHT
-            KeyType.DPAD_UP -> KeyConfig.CODE_UP
-            KeyType.DPAD_DOWN -> KeyConfig.CODE_DOWN
-            KeyType.GAP -> KeyConfig.CODE_GAP
-            else -> KeyConfig.CODE_NONE
-        }
-    }
+    private fun mapKeyTypeToCode(type: KeyType): Int = KeyConfigActionMapper.mapKeyTypeToCode(type)
 
     private fun updateKeyLabelsAndStates() {
         val modeIdx = resolveCurrentModeIndex()

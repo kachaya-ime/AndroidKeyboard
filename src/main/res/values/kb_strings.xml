@@ -23,6 +23,6 @@
     <string name="kb_customizer_qwerty_summary">QWERTYキーボードのキー配列をカスタマイズします</string>
     <string name="kb_customizer_tablet_title">Tabletキー配列のカスタマイズ</string>
     <string name="kb_customizer_tablet_summary">Tabletキーボードのキー配列をカスタマイズします</string>
-    <string name="kb_customizer_symbols_title">記号バーの配列カスタマイズ</string>
-    <string name="kb_customizer_symbols_summary">記号バーのキー配列をカスタマイズします</string>
+
+    <string name="kb_open_settings">設定を開く</string>
 </resources>

@@ -5,5 +5,9 @@
             android:name="io.github.kachaya.keyboard.KeyboardCustomizerActivity"
             android:exported="false"
             android:label="キー配列のカスタマイズ" />
+        <activity
+            android:name="io.github.kachaya.keyboard.KeyShortcutListActivity"
+            android:exported="false"
+            android:label="キーショートカットの設定" />
     </application>
 </manifest>

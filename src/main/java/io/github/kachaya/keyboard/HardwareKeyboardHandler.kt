@@ -1,6 +1,8 @@
 package io.github.kachaya.keyboard
 
+import android.content.Context
 import android.view.KeyEvent
+import java.util.Locale
 
 /**
  * 物理キーボードからの Android [KeyEvent] を解釈し、共通の [InputEvent] に変換する汎用ハンドラ。
@@ -22,6 +24,28 @@ class HardwareKeyboardHandler(
      */
     var keyInterceptor: ((KeyEvent) -> InputEvent?)? = null
 ) {
+    /** キーショートカット設定（キー識別子 "a", "b", "k" 等 -> アクションID） */
+    private var shortcutMap: Map<String, String> = emptyMap()
+
+    /**
+     * ショートカット設定をコンテキストおよびカスタマイズ JSON から再読み込みします。
+     *
+     * @param context コンテキスト (null の場合はハードコードデフォルト)
+     * @param customJson ユーザーがカスタマイズした JSON 文字列
+     */
+    fun reloadShortcuts(context: Context? = null, customJson: String? = null) {
+        val list = KeyShortcutItem.fromJsonString(customJson, context)
+        shortcutMap = list.associate { it.shortcutKey.lowercase(Locale.ROOT) to it.actionId }
+    }
+
+    /**
+     * アクションID から対応する [InputEvent] を解決します。
+     */
+    fun resolveShortcutInputEvent(keyCode: Int, actionId: String?): InputEvent {
+        val action = ShortcutAction.fromId(actionId)
+        return action.toInputEvent(keyCode)
+    }
+
     /** SandS: スペースキーが現在押下中かどうか */
     var isSpacePressed: Boolean = false
         private set
@@ -60,9 +84,20 @@ class HardwareKeyboardHandler(
                 KeyEvent.KEYCODE_DEL -> return onAction(InputEvent.ControlKey(KeyEvent.KEYCODE_DEL))
                 KeyEvent.KEYCODE_SPACE -> return false // 通常はシステム/IME切替に委ねる
                 else -> {
-                    val inputEvent = InputEvent.ControlKey(keyCode)
-                    if (onAction(inputEvent)) {
-                        return true
+                    val label = KeyEvent.keyCodeToString(keyCode)
+                        .removePrefix("KEYCODE_")
+                        .lowercase(Locale.ROOT)
+                    if (label.length == 1) {
+                        val actionId = shortcutMap[label]
+                        val inputEvent = resolveShortcutInputEvent(keyCode, actionId)
+                        if (onAction(inputEvent)) {
+                            return true
+                        }
+                    } else {
+                        val inputEvent = InputEvent.ControlKey(keyCode)
+                        if (onAction(inputEvent)) {
+                            return true
+                        }
                     }
                 }
             }

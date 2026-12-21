@@ -43,11 +43,6 @@ interface KeyboardLayoutConfig {
     fun getSymbolKeysPalette(layoutId: String): List<KeyConfig>
 
     /**
-     * 指定されたターゲットレイアウトが記号バー（単一モード構成）かどうかを返します。
-     */
-    fun isSymbolBar(layoutId: String): Boolean = false
-
-    /**
      * 指定されたターゲットレイアウトが記号サブモード（3モード構成）を持つかどうかを返します。
      */
     fun hasSymbolMode(layoutId: String): Boolean = true

@@ -21,11 +21,13 @@ import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.PreferenceManager
 import com.google.android.flexbox.FlexboxLayout
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
 import io.github.kachaya.keyboard.R
 import java.io.BufferedReader
@@ -64,6 +66,8 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
     /** 単一の真実のソースとなる統合レイアウトデータ (rows x cols) */
     private var unifiedLayout: MutableList<MutableList<KeySpec>> = mutableListOf()
+    private var previousLayoutState: List<List<KeySpec>>? = null
+    private var hasUnsavedChanges: Boolean = false
 
     private val keyFeedbackHelper by lazy { KeyFeedbackHelper(this) }
     private lateinit var insertionIndicator: View
@@ -86,6 +90,12 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
         targetPrefKey = intent.getStringExtra(EXTRA_PREF_KEY) ?: "custom_qwerty_layout"
         intent.getStringExtra(EXTRA_TITLE)?.let { title = it }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                confirmExitIfUnsaved()
+            }
+        })
 
         previewContainer = findViewById(R.id.kb_preview_container)
         deleteZone = findViewById(R.id.kb_delete_zone)
@@ -110,7 +120,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         }
 
         val modeSelector = findViewById<RadioGroup>(R.id.kb_mode_selector)
-        if (KeyboardLayoutManager.isSymbolBar(targetPrefKey)) {
+        if (targetPrefKey.contains("builtin")) {
             modeSelector.visibility = View.GONE
         } else if (!KeyboardLayoutManager.hasSymbolMode(targetPrefKey)) {
             findViewById<View>(R.id.kb_radio_symbol).visibility = View.GONE
@@ -144,6 +154,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                     val oldC = getCleanChildIndex(oldRowLayout, draggedView)
                     if (oldR in unifiedLayout.indices && oldC in unifiedLayout[oldR].indices) {
                         unifiedLayout[oldR].removeAt(oldC)
+                        hasUnsavedChanges = true
                         renderCurrentMode()
                         updateUsedChars()
                         setupPalette()
@@ -163,7 +174,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
         android.R.id.home -> {
-            finish()
+            confirmExitIfUnsaved()
             true
         }
 
@@ -174,7 +185,6 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
         R.id.kb_action_backup -> {
             val fileName = when (targetPrefKey) {
-                "combined_symbols" -> "${exportFilePrefix}_symbol_layout.json"
                 "custom_tablet_layout" -> "${exportFilePrefix}_tablet_layout.json"
                 "custom_builtin_layout" -> "${exportFilePrefix}_builtin_layout.json"
                 else -> "${exportFilePrefix}_qwerty_layout.json"
@@ -205,7 +215,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
     private fun updateUsedChars() {
         usedChars.clear()
         val activeModes = when {
-            KeyboardLayoutManager.isSymbolBar(targetPrefKey) -> listOf(QwertyMode.NORMAL)
+            targetPrefKey.contains("builtin") -> listOf(QwertyMode.NORMAL)
             KeyboardLayoutManager.hasSymbolMode(targetPrefKey) -> listOf(
                 QwertyMode.NORMAL,
                 QwertyMode.SHIFT,
@@ -390,13 +400,12 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
         val qwertyMode = getCurrentQwertyMode()
         val isGap = spec.getType(qwertyMode) == KeyType.GAP || spec.getText(qwertyMode) == "GAP"
-        val isSymbolBar = KeyboardLayoutManager.isSymbolBar(targetPrefKey)
         val currentText = spec.getText(qwertyMode)
         val currentCode = KeyConfigActionMapper.mapKeyTypeToCode(spec.getType(qwertyMode))
 
         val currentConfig = KeyConfig(label = currentText, weight = spec.weight, code = currentCode)
 
-        val configProvider = if (!isGap && !isSymbolBar) {
+        val configProvider = if (!isGap) {
             createFunctionalField(layout, currentConfig)
         } else {
             null
@@ -406,7 +415,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         }
 
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(if (isGap) "GAPの調整" else "キーの編集 (${editMode.name}面)")
             .setView(layout)
             .setPositiveButton("OK") { _, _ ->
@@ -475,14 +484,14 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
         val funcLabels = arrayOf(
             "(文字入力)", "Shift", "Enter", "Backspace", "Space", "@!?",
-            "Ctrl", "Tab", "Esc", "左移動", "右移動", "上移動", "下移動", "abc"
+            "Ctrl", "Tab", "Esc", "左移動", "右移動", "上移動", "下移動", "abc", "設定"
         )
         val funcCodes = intArrayOf(
             KeyConfig.CODE_NONE, KeyConfig.CODE_SHIFT, KeyConfig.CODE_ENTER,
             KeyConfig.CODE_BACKSPACE, KeyConfig.CODE_SPACE, KeyConfig.CODE_SYM,
             KeyConfig.CODE_CTRL, KeyConfig.CODE_TAB, KeyConfig.CODE_ESC,
             KeyConfig.CODE_LEFT, KeyConfig.CODE_RIGHT, KeyConfig.CODE_UP,
-            KeyConfig.CODE_DOWN, KeyConfig.CODE_ABC
+            KeyConfig.CODE_DOWN, KeyConfig.CODE_ABC, KeyConfig.CODE_SETTINGS
         )
 
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, funcLabels).apply {
@@ -562,19 +571,11 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         paletteAlpha.removeAllViews()
         paletteOther.removeAllViews()
 
-        if (!KeyboardLayoutManager.isSymbolBar(targetPrefKey)) {
-            paletteTabs.visibility = View.VISIBLE
-            populatePalette(paletteSpecial, KeyboardLayoutManager.getSpecialKeysPalette(targetPrefKey))
-            populatePalette(paletteAlpha, KeyboardLayoutManager.getAlphaKeysPalette())
-            populatePalette(paletteOther, KeyboardLayoutManager.getSymbolKeysPalette(targetPrefKey))
-            updatePaletteVisibility(paletteTabs.selectedTabPosition)
-        } else {
-            paletteTabs.visibility = View.GONE
-            paletteSpecial.visibility = View.GONE
-            paletteAlpha.visibility = View.GONE
-            paletteOther.visibility = View.VISIBLE
-            populatePalette(paletteOther, KeyboardLayoutManager.getSymbolKeysPalette(targetPrefKey))
-        }
+        paletteTabs.visibility = View.VISIBLE
+        populatePalette(paletteSpecial, KeyboardLayoutManager.getSpecialKeysPalette(targetPrefKey))
+        populatePalette(paletteAlpha, KeyboardLayoutManager.getAlphaKeysPalette())
+        populatePalette(paletteOther, KeyboardLayoutManager.getSymbolKeysPalette(targetPrefKey))
+        updatePaletteVisibility(paletteTabs.selectedTabPosition)
     }
 
     private fun populatePalette(palette: FlexboxLayout, keys: List<KeyConfig>) {
@@ -604,6 +605,25 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         }
     }
 
+    private fun confirmExitIfUnsaved() {
+        if (!hasUnsavedChanges) {
+            finish()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("未保存の変更")
+            .setMessage("キー配置に変更が加えられています。保存せずに終了しますか？")
+            .setPositiveButton("破棄して閉じる") { _, _ ->
+                finish()
+            }
+            .setNeutralButton("保存して閉じる") { _, _ ->
+                saveLayout()
+                finish()
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
     /**
      * 編集したキーボードレイアウトを内部ストレージへ保存します。
      */
@@ -615,6 +635,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             .putLong(KeyboardLayoutManager.PREF_LAYOUT_UPDATED, System.currentTimeMillis())
             .apply()
 
+        hasUnsavedChanges = false
         Toast.makeText(this, "配置を保存しました", Toast.LENGTH_SHORT).show()
     }
 
@@ -622,18 +643,35 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
      * レイアウトを標準のデフォルト状態にリセットします。
      */
     private fun resetToDefault() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("レイアウトの初期化")
             .setMessage("このキーボードレイアウトの配置を初期状態に戻しますか？")
             .setPositiveButton("初期化") { _, _ ->
+                // Undo用に直前状態を深層コピー保持
+                previousLayoutState = unifiedLayout.map { row -> row.map { it.copy() }.toList() }
+
                 KeyboardLayoutManager.clearLayout(this, targetPrefKey)
                 loadLayout()
+                hasUnsavedChanges = true
 
                 PreferenceManager.getDefaultSharedPreferences(this).edit()
                     .putLong(KeyboardLayoutManager.PREF_LAYOUT_UPDATED, System.currentTimeMillis())
                     .apply()
 
-                Toast.makeText(this, "レイアウトを初期化しました", Toast.LENGTH_SHORT).show()
+                val rootLayout = findViewById<View>(android.R.id.content)
+                Snackbar.make(
+                    rootLayout,
+                    "レイアウトを初期化しました",
+                    Snackbar.LENGTH_LONG
+                ).setAction("元に戻す") {
+                    previousLayoutState?.let { backup ->
+                        unifiedLayout = backup.map { row -> row.toMutableList() }.toMutableList()
+                        renderCurrentMode()
+                        updateUsedChars()
+                        setupPalette()
+                        Toast.makeText(this, "初期化を取り消しました", Toast.LENGTH_SHORT).show()
+                    }
+                }.show()
             }
             .setNegativeButton("キャンセル", null)
             .show()
@@ -741,6 +779,11 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                     return true
                 }
 
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    owner.setBackgroundColor(0x1A33B5E5) // ドロップ対象行のリアルタイムハイライトプレビュー
+                    return true
+                }
+
                 DragEvent.ACTION_DRAG_LOCATION -> {
                     val cleanIndex = calculateDropIndex(owner, event.x)
                     owner.findViewWithTag<View>("placeholder")?.visibility = View.GONE
@@ -752,6 +795,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 }
 
                 DragEvent.ACTION_DRAG_EXITED -> {
+                    owner.setBackgroundColor(Color.TRANSPARENT)
                     if (insertionIndicator.parent === owner) {
                         owner.removeView(insertionIndicator)
                     }
@@ -759,6 +803,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 }
 
                 DragEvent.ACTION_DROP -> {
+                    owner.setBackgroundColor(Color.TRANSPARENT)
                     (insertionIndicator.parent as? ViewGroup)?.removeView(insertionIndicator)
                     val draggedView = event.localState as? View
                     val newR = previewContainer.indexOfChild(owner)
@@ -788,12 +833,14 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                         unifiedLayout[newR].add(safeIndex, newSpec)
                     }
 
+                    hasUnsavedChanges = true
                     renderCurrentMode()
                     updateUsedChars()
                     setupPalette()
                 }
 
                 DragEvent.ACTION_DRAG_ENDED -> {
+                    owner.setBackgroundColor(Color.TRANSPARENT)
                     if (insertionIndicator.parent === owner) {
                         owner.removeView(insertionIndicator)
                     }

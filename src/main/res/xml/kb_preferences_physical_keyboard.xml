@@ -11,11 +11,11 @@
             android:title="物理キーボード配列"
             app:useSimpleSummaryProvider="true"
             />
-        <SwitchPreference
-            android:defaultValue="true"
-            android:key="physical_keyboard_show_symbol_bar"
-            android:summary="物理キーボード使用時に画面下に記号バーを表示します"
-            android:title="記号バーを表示"
+        <ListPreference
+            android:defaultValue="none"
+            android:key="physical_keyboard_type"
+            android:title="物理キーボード接続時の画面キーボード"
+            app:useSimpleSummaryProvider="true"
             />
         <SwitchPreference
             android:defaultValue="false"

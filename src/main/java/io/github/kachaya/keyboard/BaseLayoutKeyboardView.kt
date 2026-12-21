@@ -90,7 +90,6 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
 
         val layoutName = when {
             baseKey.contains("tablet") -> "tablet"
-            baseKey.contains("builtin") -> "builtin"
             else -> "qwerty"
         }
         unifiedLayout = KeyboardLayoutManager.loadUnifiedLayout(context, layoutName)
@@ -332,12 +331,4 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         context: Context,
         attrs: AttributeSet? = null
     ) : BaseLayoutKeyboardView(context, attrs, "custom_tablet_layout")
-
-    /**
-     * 物理キーボード一体型（内蔵）端末向けの補助記号キー配列を表示・管理するビューです。
-     */
-    class Builtin @JvmOverloads constructor(
-        context: Context,
-        attrs: AttributeSet? = null
-    ) : BaseLayoutKeyboardView(context, attrs, "custom_builtin_layout")
 }

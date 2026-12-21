@@ -14,6 +14,7 @@ enum class KeyType {
     NORMAL,        // NORMAL面へ移動
     LANG,          // 日英トグル (A / あ)
     EMOJI,         // 絵文字パレット
+    SETTINGS,      // 設定画面を開く
     DPAD_LEFT,     // カーソル左
     DPAD_RIGHT,    // カーソル右
     DPAD_UP,       // カーソル上

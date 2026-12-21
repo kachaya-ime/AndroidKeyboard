@@ -28,6 +28,8 @@
                 android:id="@+id/tv_ime_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="start"
+                android:singleLine="true"
                 android:text="あ"
                 android:textColor="@color/kb_candidate_text"
                 android:textSize="16sp"
@@ -70,8 +72,9 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
             android:background="@drawable/kb_bg_function_button_selector"
+            android:contentDescription="@string/kb_open_settings"
             android:minWidth="24sp"
-            android:text="⚙"
+            android:text=""
             android:textColor="@color/kb_function_button_fg" />
     </LinearLayout>
 

@@ -3,18 +3,31 @@ package io.github.kachaya.keyboard
 import android.content.Context
 import android.content.res.Configuration
 import androidx.preference.PreferenceManager
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * 画面キーボードのテーマ（ライト／ダーク／システム連動）の判定および
- * テーマ適用済み Context の生成を一元管理するオブジェクトです。
+ * テーマ適用済み Context / カラーパレットの生成・状態リスナーを一元管理するオブジェクトです。
  */
 object KeyboardThemeManager {
 
+    /** テーマ変更イベントを購読するリスナーインターフェース */
+    fun interface OnThemeChangeListener {
+        /** テーマ設定や夜間モードが変更された際に呼び出されます。 */
+        fun onThemeChanged(isDark: Boolean)
+    }
+
+    private val listeners = CopyOnWriteArrayList<OnThemeChangeListener>()
+
     /**
      * SharedPreferences のテーマ設定キー名。
-     * デフォルトは "keyboard_theme"。ホスト IME 側で独自のキー名（例: "pref_keyboard_theme"）に変更可能。
+     * [KeyboardPrefKeys.current.keyboardTheme] に自動連動します。
      */
-    var prefKey: String = "keyboard_theme"
+    var prefKey: String
+        get() = KeyboardPrefKeys.current.keyboardTheme
+        set(value) {
+            KeyboardPrefKeys.current = KeyboardPrefKeys.current.copy(keyboardTheme = value)
+        }
 
     enum class ThemeMode {
         AUTO,
@@ -68,5 +81,39 @@ object KeyboardThemeManager {
         }
         val configContext = context.createConfigurationContext(config)
         return androidx.appcompat.view.ContextThemeWrapper(configContext, androidx.appcompat.R.style.Theme_AppCompat_DayNight_NoActionBar)
+    }
+
+    /**
+     * 現在のテーマ設定に応じた [KeyboardPalette] を生成して返します。
+     */
+    fun getPalette(context: Context): KeyboardPalette = KeyboardPalette.from(context, isDarkTheme(context))
+
+    /**
+     * 現在のテーマ設定に応じた [CandidateColors] を生成して返します。
+     */
+    fun getCandidateColors(context: Context): CandidateColors = CandidateColors.from(context)
+
+    /**
+     * テーマ変更リスナーを登録します。
+     */
+    fun addOnThemeChangeListener(listener: OnThemeChangeListener) {
+        listeners.addIfAbsent(listener)
+    }
+
+    /**
+     * テーマ変更リスナーを解除します。
+     */
+    fun removeOnThemeChangeListener(listener: OnThemeChangeListener) {
+        listeners.remove(listener)
+    }
+
+    /**
+     * テーマが変更されたことを全リスナーへ通知します。
+     */
+    fun notifyThemeChanged(context: Context) {
+        val isDark = isDarkTheme(context)
+        for (listener in listeners) {
+            listener.onThemeChanged(isDark)
+        }
     }
 }

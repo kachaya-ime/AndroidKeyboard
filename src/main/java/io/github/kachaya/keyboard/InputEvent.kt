@@ -71,9 +71,20 @@ sealed interface InputEvent {
         NIKO_TOGGLE,
         NIKO_TOGGLE_LANG,
         COMMIT_KATAKANA,
+        COMMIT_HIRAGANA,
+        COMMIT_HANKAKU_KATAKANA,
+        COMMIT_ZENKAKU_ALPHA,
+        COMMIT_HANKAKU_ALPHA,
         DELETE_FORWARD,
         DELETE_SELECTED_CANDIDATE,
         FULL_WIDTH_SPACE,
-        RECONVERT
+        RECONVERT,
+        CLAUSE_SHRINK,
+        CLAUSE_EXTEND,
+        PREV_CLAUSE,
+        NEXT_CLAUSE,
+        PREV_CANDIDATE,
+        NEXT_CANDIDATE,
+        COMMIT_CANDIDATE
     }
 }

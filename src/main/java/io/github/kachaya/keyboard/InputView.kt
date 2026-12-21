@@ -158,10 +158,6 @@ open class InputView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if ("none" == keyboardType) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(1, MeasureSpec.EXACTLY))
-            return
-        }
         val screenHeight = resources.displayMetrics.heightPixels
         val screenWidth = resources.displayMetrics.widthPixels
         val expectedKeyboardHeight = when (keyboardType) {
@@ -209,22 +205,10 @@ open class InputView @JvmOverloads constructor(
                 config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
 
         val isPhysical = listener?.hasHardwareKeyboardConnected() ?: hasHardwareKeyboard
-        val isIntegrated = listener?.isIntegratedHardKeyboardConnected() ?: false
-        val physicalLayout = prefs.getString(keys.physicalKeyboardLayout, "jis109") ?: "jis109"
-        val showSymbolBar = prefs.getBoolean(keys.physicalKeyboardShowSymbolBar, true)
         val type = if (isPhysical) {
-            when {
-                physicalLayout == "builtin" || isIntegrated -> if (showSymbolBar) "builtin" else "none"
-                showSymbolBar -> "symbols"
-                else -> "none"
-            }
+            prefs.getString(keys.physicalKeyboardType, "none") ?: "none"
         } else {
-            val prefType = prefs.getString(keys.keyboardType, "qwerty") ?: "qwerty"
-            if ("symbols" == prefType && !showSymbolBar) {
-                "none"
-            } else {
-                prefType
-            }
+            prefs.getString(keys.keyboardType, "qwerty") ?: "qwerty"
         }
 
         val prevStrokeAlign = strokeAlign
@@ -265,7 +249,7 @@ open class InputView @JvmOverloads constructor(
 
         rowCount = when (type) {
             "stroke", "none" -> 0
-            "symbols", "symbol" -> 1
+            "builtin" -> 1
             "emoji" -> 5
             "niko" -> 4
             else -> {
@@ -310,6 +294,12 @@ open class InputView @JvmOverloads constructor(
                 minHeight = adjustedCandidateHeight
             }
         }
+        candidateBarController.btnOpenSettings?.apply {
+            if (adjustedCandidateHeight > 0) {
+                minHeight = adjustedCandidateHeight
+            }
+        }
+        candidateBarController.refreshToolbarButtonIcons()
         if (adjustedCandidateHeight > 0) {
             candidateBarController.candidateBarLayout?.minimumHeight = adjustedCandidateHeight
         }
@@ -353,11 +343,10 @@ open class InputView @JvmOverloads constructor(
 
         val targetType = keyboardType ?: "qwerty"
         if ("none" == targetType) {
-            setBackgroundColor(Color.TRANSPARENT)
-            candidateBarController.candidateBarLayout?.visibility = GONE
+            background = null
+            candidateBarController.candidateBarLayout?.visibility = VISIBLE
             candidateBarController.candidateExpandedScroll?.visibility = GONE
             keyboardLayout.visibility = GONE
-            height = 1
         } else {
             background = null
             candidateBarController.candidateExpandedScroll?.visibility = GONE
@@ -377,7 +366,7 @@ open class InputView @JvmOverloads constructor(
                     (baseSize * strokeWidthScale).toInt() / 2
                 }
                 "emoji" -> adjustedButtonHeight * 5
-                "symbol", "symbols" -> adjustedButtonHeight
+                "builtin" -> adjustedButtonHeight
                 else -> LayoutParams.WRAP_CONTENT
             }
 
@@ -416,6 +405,7 @@ open class InputView @JvmOverloads constructor(
             }
             keyboardLayout.addView(kv, lp)
         }
+        updateClauseOperationBarState()
         updateKeys()
         if (!restarting) {
             hideCandidatesView()
@@ -588,10 +578,11 @@ open class InputView @JvmOverloads constructor(
     protected open fun updateExpansionState() {
         val screenHeight = resources.displayMetrics.heightPixels
         val screenWidth = resources.displayMetrics.widthPixels
-        val expectedKeyboardHeight = if ("stroke" == keyboardType) {
-            (min(screenWidth, screenHeight) * strokeWidthScale).toInt() / 2
-        } else {
-            adjustedButtonHeight * rowCount
+        val expectedKeyboardHeight = when (keyboardType) {
+            "stroke" -> (min(screenWidth, screenHeight) * strokeWidthScale).toInt() / 2
+            "none" -> (adjustedCandidateHeight.takeIf { it > 0 }
+                ?: resources.getDimension(R.dimen.kb_candidate_height).toInt()) * 4
+            else -> adjustedButtonHeight * rowCount
         }
 
         if (candidateBarController.isExpanded) {
@@ -603,16 +594,44 @@ open class InputView @JvmOverloads constructor(
         requestLayout()
     }
 
-    fun setCandidates(candidates: List<String>?) = candidateBarController.setCandidates(candidates)
+    /** 現在候補選択中かどうか */
+    var isSelectingCandidate: Boolean = false
+        protected set
+
+    /**
+     * 候補選択状態（選択中/非選択中）を明示的に更新し、記号バー等の表示モードを切り替えます。
+     */
+    fun setCandidateSelectionState(isSelecting: Boolean) {
+        if (isSelectingCandidate != isSelecting) {
+            isSelectingCandidate = isSelecting
+            updateClauseOperationBarState()
+        }
+    }
+
+    protected fun updateClauseOperationBarState() {
+        val symbolKv = currentKeyboardView as? SymbolKeyboardView
+        symbolKv?.setClauseOperationMode(isSelectingCandidate)
+    }
+
+    fun setCandidates(candidates: List<String>?) {
+        candidateBarController.setCandidates(candidates)
+        if (candidates.isNullOrEmpty()) {
+            setCandidateSelectionState(false)
+        }
+    }
 
     fun setCandidateItems(candidates: List<CandidateItem>?) {
         candidateBarController.setCandidateItems(candidates)
         updateFloatingCandidates(candidates)
+        if (candidates.isNullOrEmpty()) {
+            setCandidateSelectionState(false)
+        }
     }
 
     fun selectCandidate(index: Int) {
         candidateBarController.selectCandidate(index)
         floatingCandidateOverlay.scrollToSelectedCandidate(index)
+        setCandidateSelectionState(index >= 0)
     }
 
     fun showCandidatesView() {
@@ -622,6 +641,7 @@ open class InputView @JvmOverloads constructor(
 
     fun hideCandidatesView() {
         candidateBarController.clearCandidates()
+        setCandidateSelectionState(false)
         updateExpansionState()
         if (floatingCandidateOverlayDelegate.isInitialized()) {
             floatingCandidateOverlay.dismiss()
@@ -804,7 +824,13 @@ open class InputView @JvmOverloads constructor(
     }
 
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "keyboard_type" || key == "keyboard_theme" || key?.startsWith("keyboard_") == true || key?.contains("scale") == true) {
+        val keys = KeyboardPrefKeys.current
+        if (key == keys.keyboardType ||
+            key == keys.physicalKeyboardType ||
+            key == keys.keyboardTheme ||
+            key?.startsWith("keyboard_") == true ||
+            key?.contains("scale") == true
+        ) {
             readPrefs()
             val editorInfo = lastEditorInfo ?: EditorInfo()
             doStartInputView(editorInfo, true)

@@ -6,7 +6,6 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -121,6 +120,7 @@ class EmojiKeyboardView @JvmOverloads constructor(
         addView(viewPager, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.0f))
 
         initCategories()
+        loadEmojisAsync()
     }
 
     override fun performClick(): Boolean {
@@ -131,17 +131,24 @@ class EmojiKeyboardView @JvmOverloads constructor(
     @SuppressLint("NotifyDataSetChanged")
     override fun readPrefs() {
         super.readPrefs()
-        emojiGroups = EmojiParser.parse(context)
-        groupKeys = emojiGroups.keys.toList()
-        if (currentGroup == null) {
-            currentGroup = groupKeys.firstOrNull()
-        }
-        initCategories()
-        pagerAdapter.notifyDataSetChanged()
-        currentGroup?.let { current ->
-            val index = groupKeys.indexOf(current)
-            if (index >= 0) {
-                viewPager.setCurrentItem(index, false)
+        loadEmojisAsync()
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    private fun loadEmojisAsync() {
+        EmojiParser.parseAsync(context) { parsedMap ->
+            emojiGroups = parsedMap
+            groupKeys = emojiGroups.keys.toList()
+            if (currentGroup == null || currentGroup !in groupKeys) {
+                currentGroup = groupKeys.firstOrNull()
+            }
+            initCategories()
+            pagerAdapter.notifyDataSetChanged()
+            currentGroup?.let { current ->
+                val index = groupKeys.indexOf(current)
+                if (index >= 0) {
+                    viewPager.setCurrentItem(index, false)
+                }
             }
         }
     }

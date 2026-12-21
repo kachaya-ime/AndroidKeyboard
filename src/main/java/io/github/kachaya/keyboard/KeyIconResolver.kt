@@ -23,6 +23,7 @@ object KeyIconResolver {
             KeyConfig.CODE_BACKSPACE -> R.drawable.kb_backspace_24px
             KeyConfig.CODE_SPACE -> R.drawable.kb_space_bar_24px
             KeyConfig.CODE_ENTER -> getEnterKeyDrawableResId(editorInfo)
+            KeyConfig.CODE_SETTINGS -> R.drawable.kb_settings_24px
             else -> defaultResId
         }
     }
@@ -43,6 +44,7 @@ object KeyIconResolver {
             KeyType.SPACE -> R.drawable.kb_space_bar_24px
             KeyType.ENTER -> getEnterKeyDrawableResId(editorInfo)
             KeyType.EMOJI -> R.drawable.kb_mood_24px
+            KeyType.SETTINGS -> R.drawable.kb_settings_24px
             else -> defaultResId
         }
     }

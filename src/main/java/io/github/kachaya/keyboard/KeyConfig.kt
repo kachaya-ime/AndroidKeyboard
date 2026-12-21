@@ -1,6 +1,5 @@
 ﻿package io.github.kachaya.keyboard
 
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Locale
@@ -84,6 +83,14 @@ data class KeyConfig(
         const val CODE_MODE_13 = 32
         const val CODE_MODE_14 = 33
         const val CODE_MODE_15 = 34
+        const val CODE_SETTINGS = 35
+        const val CODE_CLAUSE_SHRINK = 36
+        const val CODE_CLAUSE_EXTEND = 37
+        const val CODE_PREV_CLAUSE = 38
+        const val CODE_NEXT_CLAUSE = 39
+        const val CODE_PREV_CANDIDATE = 40
+        const val CODE_NEXT_CANDIDATE = 41
+        const val CODE_COMMIT_CANDIDATE = 42
 
         /** ファイル保存用の識別名に変換します */
         fun codeToString(code: Int): String? = when (code) {
@@ -117,6 +124,14 @@ data class KeyConfig(
             CODE_MODE_13 -> "S13"
             CODE_MODE_14 -> "S14"
             CODE_MODE_15 -> "S15"
+            CODE_SETTINGS -> "SETTINGS"
+            CODE_CLAUSE_SHRINK -> "CLAUSE_SHRINK"
+            CODE_CLAUSE_EXTEND -> "CLAUSE_EXTEND"
+            CODE_PREV_CLAUSE -> "PREV_CLAUSE"
+            CODE_NEXT_CLAUSE -> "NEXT_CLAUSE"
+            CODE_PREV_CANDIDATE -> "PREV_CANDIDATE"
+            CODE_NEXT_CANDIDATE -> "NEXT_CANDIDATE"
+            CODE_COMMIT_CANDIDATE -> "COMMIT_CANDIDATE"
             else -> null
         }
 
@@ -154,6 +169,14 @@ data class KeyConfig(
                 "S13", "TO_S13" -> CODE_MODE_13
                 "S14", "TO_S14" -> CODE_MODE_14
                 "S15", "TO_S15" -> CODE_MODE_15
+                "SETTINGS" -> CODE_SETTINGS
+                "CLAUSE_SHRINK" -> CODE_CLAUSE_SHRINK
+                "CLAUSE_EXTEND" -> CODE_CLAUSE_EXTEND
+                "PREV_CLAUSE" -> CODE_PREV_CLAUSE
+                "NEXT_CLAUSE" -> CODE_NEXT_CLAUSE
+                "PREV_CANDIDATE" -> CODE_PREV_CANDIDATE
+                "NEXT_CANDIDATE" -> CODE_NEXT_CANDIDATE
+                "COMMIT_CANDIDATE" -> CODE_COMMIT_CANDIDATE
                 else -> CODE_NONE
             }
         }
@@ -175,6 +198,14 @@ data class KeyConfig(
             CODE_GAP -> "Gap"
             CODE_ABC -> "abc"
             in CODE_MODE_0..CODE_MODE_15 -> "Set ${code - CODE_MODE_0}"
+            CODE_SETTINGS -> "⚙"
+            CODE_CLAUSE_SHRINK -> "◀短く"
+            CODE_CLAUSE_EXTEND -> "長く▶"
+            CODE_PREV_CLAUSE -> "◀文節"
+            CODE_NEXT_CLAUSE -> "文節▶"
+            CODE_PREV_CANDIDATE -> "▲前"
+            CODE_NEXT_CANDIDATE -> "▼次"
+            CODE_COMMIT_CANDIDATE -> "確定"
             else -> ""
         }
 
@@ -226,39 +257,6 @@ data class KeyConfig(
                 append("\n")
             }
             append("}")
-        }
-
-        /**
-         * JSON 文字列からレイアウト（KeyConfig の 2 次元配列）を復元します。
-         *
-         * 1次元配列（1行のみ）の JSON にも対応し、内部で 2 次元配列に包み直します。
-         *
-         * @param s パース対象の JSON 文字列
-         * @return 復元された KeyConfig[][] 配列
-         */
-        fun layoutFromAnyString(s: String?): Array<Array<KeyConfig>> {
-            if (s.isNullOrEmpty()) return emptyArray()
-
-            return try {
-                var json = JSONArray(s)
-                if (json.length() > 0 && json.optJSONObject(0) != null) {
-                    // 1次元配列（1行のみ）の場合、2次元配列に包み直す
-                    json = JSONArray().apply { put(json) }
-                }
-                Array(json.length()) { i ->
-                    val jsonRow = json.optJSONArray(i) ?: return@Array emptyArray()
-                    Array(jsonRow.length()) { j ->
-                        val obj = jsonRow.optJSONObject(j) ?: return@Array KeyConfig("")
-                        val label = obj.optString("label", "")
-                        val weight = obj.optDouble("weight", 1.0).toFloat()
-                        val code = if (obj.has("code")) stringToCode(obj.getString("code")) else CODE_NONE
-                        KeyConfig(label, weight, code)
-                    }
-                }
-            } catch (_: JSONException) {
-                // 解析不能な場合は空のレイアウトを返す
-                emptyArray()
-            }
         }
 
         /**

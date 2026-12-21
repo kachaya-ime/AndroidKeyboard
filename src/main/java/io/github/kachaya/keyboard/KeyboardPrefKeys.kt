@@ -13,7 +13,7 @@ data class KeyboardPrefKeys(
     val keyboardHeightScale: String = "keyboard_height_scale",
     val candidateHeightScale: String = "candidate_height_scale",
     val physicalKeyboardLayout: String = "physical_keyboard_layout",
-    val physicalKeyboardShowSymbolBar: String = "physical_keyboard_show_symbol_bar",
+    val physicalKeyboardType: String = "physical_keyboard_type",
     val strokeAlign: String = "stroke_align",
     val strokeWidthScale: String = "stroke_width_scale",
     val tabletAlign: String = "tablet_align",
