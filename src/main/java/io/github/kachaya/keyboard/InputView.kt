@@ -614,6 +614,7 @@ open class InputView @JvmOverloads constructor(
 
     fun setCandidates(candidates: List<String>?) {
         candidateBarController.setCandidates(candidates)
+        updateFloatingCandidates(candidateBarController.currentCandidates)
         if (candidates.isNullOrEmpty()) {
             setCandidateSelectionState(false)
         }
@@ -663,7 +664,7 @@ open class InputView @JvmOverloads constructor(
      */
     fun updateFloatingCandidates(candidates: List<CandidateItem>?) {
         val isPhysical = listener?.hasHardwareKeyboardConnected() ?: false
-        val isFloatingEnabled = isPhysical || (listener?.isFloatingCandidateEnabled() ?: false)
+        val isFloatingEnabled = listener?.isFloatingCandidateEnabled() ?: isPhysical
 
         if (isFloatingEnabled && candidates != null && candidates.isNotEmpty()) {
             val flowLayout = floatingCandidateOverlay.getOrCreateCandidateFlowLayout()
@@ -886,7 +887,7 @@ open class InputView @JvmOverloads constructor(
      * 候補バー（および展開候補）の選択インデックスを更新します。
      */
     fun setSelectedCandidateIndex(index: Int) {
-        candidateBarController.selectCandidate(index)
+        selectCandidate(index)
     }
 
     /**
