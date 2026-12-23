@@ -33,6 +33,14 @@
             android:summary="@string/kb_pref_sound_summary"
             android:title="@string/kb_pref_sound_title"
             />
+        <ListPreference
+            android:defaultValue="top"
+            android:entries="@array/kb_tooltip_positions"
+            android:entryValues="@array/kb_tooltip_position_values"
+            android:key="tooltip_position"
+            android:title="@string/kb_pref_tooltip_position_title"
+            app:useSimpleSummaryProvider="true"
+            />
     </PreferenceCategory>
 
     <PreferenceCategory

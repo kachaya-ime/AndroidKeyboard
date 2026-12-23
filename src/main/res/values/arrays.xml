@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="kb_tooltip_positions">
-        <item>上</item>
-        <item>下</item>
+        <item>上 (カーソル位置の上)</item>
+        <item>下 (カーソル位置の下)</item>
     </string-array>
     <string-array name="kb_tooltip_position_values">
         <item>top</item>

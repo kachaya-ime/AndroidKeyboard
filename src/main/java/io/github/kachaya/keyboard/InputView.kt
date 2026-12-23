@@ -53,6 +53,7 @@ open class InputView @JvmOverloads constructor(
     protected var hapticEnabled = false
     protected var soundEnabled = true
     protected var showAnnotation = true
+    var tooltipPosition: String = "top"
 
     protected var adjustedButtonHeight = 0
     protected var adjustedCandidateHeight = 0
@@ -198,6 +199,7 @@ open class InputView @JvmOverloads constructor(
         val haptic = prefs.getBoolean(keys.hapticFeedback, true)
         val sound = prefs.getBoolean(keys.soundFeedback, true)
         showAnnotation = prefs.getBoolean(keys.showAnnotation, true)
+        tooltipPosition = prefs.getString(keys.tooltipPosition, "top") ?: "top"
 
         val config = context.resources.configuration
         val hasHardwareKeyboard = config.keyboard != Configuration.KEYBOARD_NOKEYS &&
@@ -782,7 +784,11 @@ open class InputView @JvmOverloads constructor(
      * @param message 表示するテキスト
      * @param autoDismissDelayMs 自動消去までの時間（ミリ秒、デフォルト: 1000ms）
      */
-    fun showTooltip(message: String, autoDismissDelayMs: Long = 1000L, tooltipPosition: String = "top") {
+    fun showTooltip(
+        message: String,
+        autoDismissDelayMs: Long = 1000L,
+        tooltipPosition: String = this.tooltipPosition
+    ) {
         val valid = isCursorAnchorValid || (listener?.isCursorAnchorValid == true)
         val cX = if (!cursorX.isNaN()) cursorX else (listener?.cursorX ?: Float.NaN)
         val cBottom = if (!cursorYBottom.isNaN()) cursorYBottom else (listener?.cursorBottom ?: Float.NaN)

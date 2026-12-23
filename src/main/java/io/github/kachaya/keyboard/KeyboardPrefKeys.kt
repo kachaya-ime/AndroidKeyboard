@@ -17,7 +17,8 @@ data class KeyboardPrefKeys(
     val strokeAlign: String = "stroke_align",
     val strokeWidthScale: String = "stroke_width_scale",
     val tabletAlign: String = "tablet_align",
-    val tabletWidthScale: String = "tablet_width_scale"
+    val tabletWidthScale: String = "tablet_width_scale",
+    val tooltipPosition: String = "tooltip_position"
 ) {
     companion object {
         @Volatile
