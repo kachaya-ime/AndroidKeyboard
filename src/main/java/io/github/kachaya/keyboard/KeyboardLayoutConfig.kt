@@ -45,5 +45,8 @@ interface KeyboardLayoutConfig {
     /**
      * 指定されたターゲットレイアウトが記号サブモード（3モード構成）を持つかどうかを返します。
      */
-    fun hasSymbolMode(layoutId: String): Boolean = true
+    fun hasSymbolMode(layoutId: String): Boolean = when (normalizeLayoutName(layoutId)) {
+        "tablet", "builtin" -> false
+        else -> true
+    }
 }

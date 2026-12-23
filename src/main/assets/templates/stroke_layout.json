@@ -6,16 +6,16 @@
     "weight": 1.2,
     "rows": [
       [
-        { "s0": "Esc", "s0Type": "ESC" }
+        { "l0": "Esc", "l0Type": "ESC" }
       ],
       [
-        { "s0": "⇧", "s0Type": "SHIFT", "s1": "⇧", "s1Type": "SHIFT" }
+        { "l0Type": "SHIFT", "l1Type": "SHIFT" }
       ],
       [
-        { "s0": "?123", "s0Type": "SYMBOL", "s1": "ABC", "s1Type": "NORMAL" }
+        { "l0": "?123", "l0Type": "SYMBOL", "l1": "ABC", "l1Type": "NORMAL" }
       ],
       [
-        { "s0": "Ctrl", "s0Type": "CTRL" }
+        { "l0": "Ctrl", "l0Type": "CTRL" }
       ]
     ]
   },
@@ -27,16 +27,16 @@
     "weight": 1.2,
     "rows": [
       [
-        { "s0Type": "BACKSPACE", "repeatable": true }
+        { "l0Type": "BACKSPACE", "repeatable": true }
       ],
       [
-        { "s0Type": "ENTER" }
+        { "l0Type": "ENTER" }
       ],
       [
-        { "s0": "Space", "s0Type": "SPACE" }
+        { "l0": "Space", "l0Type": "SPACE" }
       ],
       [
-        { "s0": "Tab", "s0Type": "TAB" }
+        { "l0": "Tab", "l0Type": "TAB" }
       ]
     ]
   }

@@ -80,24 +80,34 @@ class HardwareKeyboardHandler(
 
         // 2. Ctrl ショートカット処理
         if (isCtrl) {
-            when (keyCode) {
-                KeyEvent.KEYCODE_DEL -> return onAction(InputEvent.ControlKey(KeyEvent.KEYCODE_DEL))
-                KeyEvent.KEYCODE_SPACE -> return false // 通常はシステム/IME切替に委ねる
-                else -> {
-                    val label = KeyEvent.keyCodeToString(keyCode)
-                        .removePrefix("KEYCODE_")
-                        .lowercase(Locale.ROOT)
-                    if (label.length == 1) {
-                        val actionId = shortcutMap[label]
-                        val inputEvent = resolveShortcutInputEvent(keyCode, actionId)
-                        if (onAction(inputEvent)) {
-                            return true
-                        }
-                    } else {
-                        val inputEvent = InputEvent.ControlKey(keyCode)
-                        if (onAction(inputEvent)) {
-                            return true
-                        }
+            val specialKey = when (keyCode) {
+                KeyEvent.KEYCODE_SPACE -> "ctrl_space"
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "ctrl_enter"
+                KeyEvent.KEYCODE_DEL -> "ctrl_backspace"
+                else -> null
+            }
+            if (specialKey != null) {
+                val actionId = shortcutMap[specialKey]
+                if (!actionId.isNullOrEmpty() && actionId != "none") {
+                    val inputEvent = resolveShortcutInputEvent(keyCode, actionId)
+                    if (onAction(inputEvent)) {
+                        return true
+                    }
+                }
+            } else {
+                val label = KeyEvent.keyCodeToString(keyCode)
+                    .removePrefix("KEYCODE_")
+                    .lowercase(Locale.ROOT)
+                if (label.length == 1) {
+                    val actionId = shortcutMap[label]
+                    val inputEvent = resolveShortcutInputEvent(keyCode, actionId)
+                    if (onAction(inputEvent)) {
+                        return true
+                    }
+                } else {
+                    val inputEvent = InputEvent.ControlKey(keyCode)
+                    if (onAction(inputEvent)) {
+                        return true
                     }
                 }
             }
@@ -111,6 +121,30 @@ class HardwareKeyboardHandler(
         }
 
         // 4. 特殊機能キーの変換
+        val specialShiftKey = if (isShift) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "shift_enter"
+                KeyEvent.KEYCODE_SPACE -> if (!isSandSEnabled) "shift_space" else null
+                KeyEvent.KEYCODE_TAB -> "shift_tab"
+                KeyEvent.KEYCODE_DEL -> "shift_backspace"
+                else -> null
+            }
+        } else null
+
+        if (specialShiftKey != null) {
+            val actionId = shortcutMap[specialShiftKey]
+            if (!actionId.isNullOrEmpty()) {
+                val action = ShortcutAction.fromId(actionId)
+                if (action != ShortcutAction.NONE) {
+                    if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                        isEnterConsumed = true
+                    }
+                    val inputEvent = action.toInputEvent(keyCode)
+                    return onAction(inputEvent)
+                }
+            }
+        }
+
         val standardEvent: InputEvent? = when (keyCode) {
             KeyEvent.KEYCODE_ESCAPE -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_ESCAPE, isShifted = isShift)
             KeyEvent.KEYCODE_DEL -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_DEL, isShifted = isShift)
@@ -199,5 +233,24 @@ class HardwareKeyboardHandler(
         isSpacePressed = false
         isSandSUsed = false
         isEnterConsumed = false
+    }
+
+    companion object {
+        /**
+         * [KeyEvent] のキーコードから入力文字（アルファベット・記号）を取得します。
+         *
+         * @param keyCode KeyEvent のキーコード
+         * @return 文字列（文字が存在しない場合は null）
+         */
+        fun getCharFromKeyCode(keyCode: Int): String? = when (keyCode) {
+            in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('a' + (keyCode - KeyEvent.KEYCODE_A)).toString()
+            KeyEvent.KEYCODE_LEFT_BRACKET -> "["
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> "]"
+            KeyEvent.KEYCODE_BACKSLASH -> "\\"
+            KeyEvent.KEYCODE_SLASH -> "/"
+            KeyEvent.KEYCODE_COMMA -> ","
+            KeyEvent.KEYCODE_PERIOD -> "."
+            else -> null
+        }
     }
 }

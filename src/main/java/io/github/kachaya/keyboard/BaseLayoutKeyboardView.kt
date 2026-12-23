@@ -55,6 +55,7 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
     protected var unifiedLayout: List<List<KeySpec>>? = null
 
     protected var currentModeIndex: Int = 0
+    protected var currentModeText: String = ""
     protected var currentEditorInfo: EditorInfo? = null
 
     constructor(context: Context, attrs: AttributeSet?, baseKey: String) : super(context, attrs) {
@@ -104,12 +105,14 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
                 isControl != state.control ||
                 isSymbol != state.symbol ||
                 currentModeIndex != state.modeIndex ||
+                currentModeText != state.modeText.orEmpty() ||
                 editorInfoChanged
         isShifted = state.shifted
         isShiftLocked = state.shiftLocked
         isControl = state.control
         isSymbol = state.symbol
         currentModeIndex = state.modeIndex
+        currentModeText = state.modeText.orEmpty()
         currentEditorInfo = state.editorInfo
 
         if (layoutChanged) {
@@ -125,36 +128,54 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         updateKeyStates()
     }
 
+    private fun isEnglishMode(): Boolean {
+        val t = currentModeText.lowercase()
+        return t == "ab" || t == "a" || t == "ascii" || t == "ａ" || t == "全英"
+    }
+
     /**
      * 統合 KeySpec 定義に基づき、CanvasKey のグリッドを構築します。
      */
     protected fun rebuildUnifiedKeys() {
         val layout = unifiedLayout ?: return
         val modeIdx = resolveCurrentModeIndex()
+        val isEng = isEnglishMode()
 
         val rows = layout.map { rowSpec ->
             rowSpec.map { spec ->
-                if (spec.normalType == KeyType.GAP) {
-                    CanvasKey(weight = spec.weight, isGap = true)
-                } else {
-                    val type = spec.getType(modeIdx)
-                    val code = mapKeyTypeToCode(type)
-                    val defaultIconRes = spec.getIcon(modeIdx)
-                    val iconRes = KeyIconResolver.getDrawableResId(code, currentEditorInfo, defaultResId = defaultIconRes)
-                    val isFunctional = code != KeyConfig.CODE_NONE
-                    CanvasKey(
-                        weight = spec.weight,
-                        label = if (iconRes != 0) "" else spec.getText(modeIdx),
-                        iconResId = iconRes,
-                        backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL,
-                        repeatable = spec.repeatable,
-                        tag = spec
-                    )
-                }
+                val model = KeyPresentationResolver.resolve(
+                    spec = spec,
+                    layerIndex = modeIdx,
+                    editorInfo = currentEditorInfo,
+                    context = context,
+                    isShiftLocked = isShiftLocked,
+                    isEnglishMode = isEng
+                )
+                CanvasKey.from(model, tag = spec, repeatable = spec.repeatable)
             }
         }
         gridView.setRows(rows)
         updateKeyStates()
+    }
+
+    private fun isCtrlKey(spec: KeySpec?): Boolean {
+        if (spec == null) return false
+        val activeMode = resolveCurrentModeIndex()
+        val type = spec.getType(activeMode)
+        val code = mapKeyTypeToCode(type)
+        return (code == KeyConfig.CODE_CTRL || type == KeyType.CTRL) ||
+                (type == KeyType.CHARACTER && (spec.normalType == KeyType.CTRL || mapKeyTypeToCode(spec.normalType) == KeyConfig.CODE_CTRL))
+    }
+
+    private fun isShiftKey(spec: KeySpec?): Boolean {
+        if (spec == null) return false
+        val activeMode = resolveCurrentModeIndex()
+        val type = spec.getType(activeMode)
+        val code = mapKeyTypeToCode(type)
+        val text = spec.getText(activeMode)
+        return (code == KeyConfig.CODE_SHIFT || type == KeyType.SHIFT) ||
+                (text == "⇧" || spec.getText(0) == "⇧") ||
+                (type == KeyType.CHARACTER && (spec.normalType == KeyType.SHIFT || mapKeyTypeToCode(spec.normalType) == KeyConfig.CODE_SHIFT))
     }
 
     private fun handleKeyDown(key: CanvasKey, pointerId: Int) {
@@ -162,10 +183,10 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         performKeyFeedback(gridView, spec.normalType, mapKeyTypeToCode(spec.normalType))
 
         // 修飾キー（Shift, Ctrl）の押しっぱなし（Chording）開始
-        if (spec.normalType == KeyType.SHIFT && !isShiftLocked) {
+        if (isShiftKey(spec) && !isShiftLocked) {
             isShifted = true
             updateLayout()
-        } else if (spec.normalType == KeyType.CTRL) {
+        } else if (isCtrlKey(spec)) {
             isControl = true
             updateLayout()
         }
@@ -194,26 +215,21 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         val targetSpec = targetKey?.tag as? KeySpec
 
         if (targetSpec == null) {
-            if (initialSpec?.normalType == KeyType.SHIFT && isShifted && !isShiftLocked) {
+            if (isShiftKey(initialSpec) && isShifted && !isShiftLocked) {
                 isShifted = false
                 updateLayout()
-            } else if (initialSpec?.normalType == KeyType.CTRL && isControl) {
+            } else if (isCtrlKey(initialSpec) && isControl) {
                 isControl = false
                 updateLayout()
             }
             return
         }
 
-        if (targetSpec.normalType == KeyType.SHIFT) {
-            if (isShiftLocked) {
-                isShiftLocked = false
-                isShifted = false
-            } else {
-                dispatchSpecAction(targetSpec)
-            }
+        if (isShiftKey(targetSpec)) {
+            dispatchSpecAction(targetSpec)
             updateLayout()
-        } else if (targetSpec.normalType == KeyType.CTRL) {
-            isControl = false
+        } else if (isCtrlKey(targetSpec)) {
+            dispatchSpecAction(targetSpec)
             updateLayout()
         } else if (!(targetKey === initialKey && initialSpec?.repeatable == true)) {
             dispatchSpecAction(targetSpec)
@@ -249,11 +265,10 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
     }
 
     private fun resolveCurrentModeIndex(): Int {
-        if (currentModeIndex in 0..10 && currentModeIndex > 3) return currentModeIndex
+        if (currentModeIndex in 0..10 && currentModeIndex > 2) return currentModeIndex
         return when {
-            isControl -> 3
             isSymbol -> 2
-            isShifted -> 1
+            isShifted || isShiftLocked -> 1
             else -> currentModeIndex
         }
     }
@@ -263,18 +278,20 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
      */
     protected fun updateUnifiedKeyLabels() {
         val modeIdx = resolveCurrentModeIndex()
+        val isEng = isEnglishMode()
         for (row in gridView.getRows()) {
             for (key in row) {
                 if (key.isGap) continue
                 val spec = key.tag as? KeySpec ?: continue
-                val type = spec.getType(modeIdx)
-                val code = mapKeyTypeToCode(type)
-                val defaultIconRes = spec.getIcon(modeIdx)
-                val iconRes = KeyIconResolver.getDrawableResId(code, currentEditorInfo, defaultResId = defaultIconRes)
-                val isFunctional = code != KeyConfig.CODE_NONE
-                key.label = if (iconRes != 0) "" else spec.getText(modeIdx)
-                key.iconResId = iconRes
-                key.backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL
+                val model = KeyPresentationResolver.resolve(
+                    spec = spec,
+                    layerIndex = modeIdx,
+                    editorInfo = currentEditorInfo,
+                    context = context,
+                    isShiftLocked = isShiftLocked,
+                    isEnglishMode = isEng
+                )
+                key.applyPresentation(model)
             }
         }
         gridView.invalidate()
@@ -284,7 +301,11 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
         val modeIdx = resolveCurrentModeIndex()
         val text = spec.getText(modeIdx)
         val type = spec.getType(modeIdx)
-        val code = mapKeyTypeToCode(type)
+        val code = when {
+            isCtrlKey(spec) -> KeyConfig.CODE_CTRL
+            isShiftKey(spec) -> KeyConfig.CODE_SHIFT
+            else -> mapKeyTypeToCode(type)
+        }
         val config = KeyConfig(label = text, weight = spec.weight, code = code)
         onKeyAction?.invoke(config)
     }
@@ -302,8 +323,8 @@ abstract class BaseLayoutKeyboardView : KeyboardView {
                 val spec = key.tag as? KeySpec ?: continue
                 val code = mapKeyTypeToCode(spec.getType(activeMode))
                 key.isSelected = when {
-                    code == KeyConfig.CODE_SHIFT -> isShifted
-                    code == KeyConfig.CODE_CTRL -> isControl
+                    code == KeyConfig.CODE_SHIFT || isShiftKey(spec) -> isShifted
+                    code == KeyConfig.CODE_CTRL || isCtrlKey(spec) -> isControl
                     code == KeyConfig.CODE_SYM -> isSymbol
                     code in KeyConfig.CODE_MODE_0..KeyConfig.CODE_MODE_10 -> {
                         val targetMode = code - KeyConfig.CODE_MODE_0

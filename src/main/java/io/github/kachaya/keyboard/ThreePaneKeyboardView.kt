@@ -109,24 +109,18 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
 
     private fun createPanelView(rows: List<List<KeySpec>>): KeyGridCanvasView {
         val modeIdx = resolveCurrentModeIndex()
+        val isEng = isEnglishMode()
         val canvasRows = rows.map { rowSpec ->
             rowSpec.map { spec ->
-                if (spec.normalType == KeyType.GAP) {
-                    CanvasKey(weight = spec.weight, isGap = true)
-                } else {
-                    val type = spec.getType(modeIdx)
-                    val code = mapKeyTypeToCode(type)
-                    val iconRes = KeyIconResolver.getDrawableResId(code, currentKeyboardState.editorInfo)
-                    val isFunctional = code != KeyConfig.CODE_NONE
-                    CanvasKey(
-                        weight = spec.weight,
-                        label = if (iconRes != 0) "" else spec.getText(modeIdx),
-                        iconResId = iconRes,
-                        backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL,
-                        repeatable = spec.repeatable,
-                        tag = spec
-                    )
-                }
+                val model = KeyPresentationResolver.resolve(
+                    spec = spec,
+                    layerIndex = modeIdx,
+                    editorInfo = currentKeyboardState.editorInfo,
+                    context = context,
+                    isShiftLocked = isShiftLocked,
+                    isEnglishMode = isEng
+                )
+                CanvasKey.from(model, tag = spec, repeatable = spec.repeatable)
             }
         }
 
@@ -185,7 +179,13 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
     private fun buildKeyConfig(spec: KeySpec): KeyConfig {
         val modeIdx = resolveCurrentModeIndex()
         val type = spec.getType(modeIdx)
-        val code = mapKeyTypeToCode(type)
+        val isCtrl = spec.getType(0) == KeyType.CTRL || spec.normalType == KeyType.CTRL || type == KeyType.CTRL
+        val isShift = spec.getType(0) == KeyType.SHIFT || spec.normalType == KeyType.SHIFT || type == KeyType.SHIFT
+        val code = when {
+            isCtrl -> KeyConfig.CODE_CTRL
+            isShift -> KeyConfig.CODE_SHIFT
+            else -> mapKeyTypeToCode(type)
+        }
         val label = spec.getText(modeIdx)
         return KeyConfig(label = label, code = code, weight = spec.weight)
     }
@@ -199,26 +199,44 @@ class ThreePaneKeyboardView @JvmOverloads constructor(
         }
     }
 
+    private fun isEnglishMode(): Boolean {
+        val t = currentKeyboardState.modeText?.lowercase() ?: ""
+        return t == "ab" || t == "a" || t == "ascii" || t == "ａ" || t == "全英"
+    }
+
     private fun mapKeyTypeToCode(type: KeyType): Int = KeyConfigActionMapper.mapKeyTypeToCode(type)
 
     private fun updateKeyLabelsAndStates() {
         val modeIdx = resolveCurrentModeIndex()
+        val isEng = isEnglishMode()
         listOfNotNull(leftPanelView, rightPanelView).forEach { panel ->
             for (row in panel.getRows()) {
                 for (key in row) {
                     if (key.isGap) continue
                     val spec = key.tag as? KeySpec ?: continue
-                    val type = spec.getType(modeIdx)
-                    val code = mapKeyTypeToCode(type)
-                    val iconRes = KeyIconResolver.getDrawableResId(code, currentKeyboardState.editorInfo)
-                    val isFunctional = code != KeyConfig.CODE_NONE
-                    key.label = if (iconRes != 0) "" else spec.getText(modeIdx)
-                    key.iconResId = iconRes
-                    key.backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL
-                    key.isSelected = when (code) {
-                        KeyConfig.CODE_SHIFT -> isShifted || isShiftLocked
-                        KeyConfig.CODE_CTRL -> isControl
-                        KeyConfig.CODE_SYM -> isSymbol
+                    val model = KeyPresentationResolver.resolve(
+                        spec = spec,
+                        layerIndex = modeIdx,
+                        editorInfo = currentKeyboardState.editorInfo,
+                        context = context,
+                        isShiftLocked = isShiftLocked,
+                        isEnglishMode = isEng
+                    )
+                    key.applyPresentation(model)
+                    val isCtrl = model.code == KeyConfig.CODE_CTRL ||
+                            spec.getType(modeIdx) == KeyType.CTRL ||
+                            spec.getType(0) == KeyType.CTRL ||
+                            spec.normalType == KeyType.CTRL ||
+                            spec.ctrlType == KeyType.CTRL
+                    val isShift = model.code == KeyConfig.CODE_SHIFT ||
+                            spec.getType(modeIdx) == KeyType.SHIFT ||
+                            spec.getType(0) == KeyType.SHIFT ||
+                            spec.normalType == KeyType.SHIFT ||
+                            spec.shiftType == KeyType.SHIFT
+                    key.isSelected = when {
+                        isShift -> isShifted || isShiftLocked
+                        isCtrl -> isControl
+                        model.code == KeyConfig.CODE_SYM -> isSymbol
                         else -> false
                     }
                 }

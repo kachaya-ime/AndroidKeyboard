@@ -50,31 +50,37 @@ data class KeyShortcutItem(
 
         private fun getFallbackDefaultList(): List<KeyShortcutItem> = listOf(
             KeyShortcutItem("a", "Ctrl + A", "select_all", isReserved = true),
-            KeyShortcutItem("b", "Ctrl + B", "clause_prev"),
+            KeyShortcutItem("b", "Ctrl + B", "cursor_left"),
             KeyShortcutItem("c", "Ctrl + C", "copy", isReserved = true),
-            KeyShortcutItem("d", "Ctrl + D", "none"),
-            KeyShortcutItem("e", "Ctrl + E", "toggle_emoji_palette"),
-            KeyShortcutItem("f", "Ctrl + F", "clause_next"),
-            KeyShortcutItem("g", "Ctrl + G", "escape"),
+            KeyShortcutItem("d", "Ctrl + D", "forward_delete"),
+            KeyShortcutItem("e", "Ctrl + E", "line_end"),
+            KeyShortcutItem("f", "Ctrl + F", "cursor_right"),
+            KeyShortcutItem("g", "Ctrl + G", "cancel"),
             KeyShortcutItem("h", "Ctrl + H", "backspace"),
-            KeyShortcutItem("i", "Ctrl + I", "hankaku_katakana"),
-            KeyShortcutItem("j", "Ctrl + J", "none"),
-            KeyShortcutItem("k", "Ctrl + K", "clause_extend"),
-            KeyShortcutItem("l", "Ctrl + L", "clause_shrink"),
+            KeyShortcutItem("i", "Ctrl + I", "completion"),
+            KeyShortcutItem("j", "Ctrl + J", "skk_kana_mode", isReserved = true),
+            KeyShortcutItem("k", "Ctrl + K", "kill_line"),
+            KeyShortcutItem("l", "Ctrl + L", "convert_prev_word"),
             KeyShortcutItem("m", "Ctrl + M", "commit"),
             KeyShortcutItem("n", "Ctrl + N", "next_candidate", isReserved = true),
-            KeyShortcutItem("o", "Ctrl + O", "zenkaku_alpha"),
-            KeyShortcutItem("p", "Ctrl + P", "hankaku_alpha"),
-            KeyShortcutItem("q", "Ctrl + Q", "none"),
-            KeyShortcutItem("r", "Ctrl + R", "none"),
+            KeyShortcutItem("o", "Ctrl + O", "none"),
+            KeyShortcutItem("p", "Ctrl + P", "none"),
+            KeyShortcutItem("q", "Ctrl + Q", "toggle_kana", isReserved = true),
+            KeyShortcutItem("r", "Ctrl + R", "convert_prev_word"),
             KeyShortcutItem("s", "Ctrl + S", "none"),
             KeyShortcutItem("t", "Ctrl + T", "none"),
-            KeyShortcutItem("u", "Ctrl + U", "katakana"),
+            KeyShortcutItem("u", "Ctrl + U", "reconvert"),
             KeyShortcutItem("v", "Ctrl + V", "paste", isReserved = true),
-            KeyShortcutItem("w", "Ctrl + W", "none"),
+            KeyShortcutItem("w", "Ctrl + W", "kill_word_backward"),
             KeyShortcutItem("x", "Ctrl + X", "cut", isReserved = true),
-            KeyShortcutItem("y", "Ctrl + Y", "hiragana"),
-            KeyShortcutItem("z", "Ctrl + Z", "undo", isReserved = true)
+            KeyShortcutItem("y", "Ctrl + Y", "none"),
+            KeyShortcutItem("z", "Ctrl + Z", "undo", isReserved = true),
+            KeyShortcutItem("shift_enter", "Shift + Enter", "insert_newline"),
+            KeyShortcutItem("shift_space", "Shift + Space", "full_width_space"),
+            KeyShortcutItem("shift_tab", "Shift + Tab", "clause_shrink"),
+            KeyShortcutItem("shift_backspace", "Shift + Backspace", "forward_delete"),
+            KeyShortcutItem("ctrl_space", "Ctrl + Space", "toggle_language_mode"),
+            KeyShortcutItem("ctrl_enter", "Ctrl + Enter", "commit")
         )
 
         fun toJsonString(items: List<KeyShortcutItem>): String {
@@ -97,7 +103,15 @@ data class KeyShortcutItem(
                 val map = mutableMapOf<String, String>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    map[obj.getString("key")] = obj.getString("action")
+                    val k = obj.getString("key")
+                    var act = obj.getString("action")
+                    if (k == "l" && (act == "clause_shrink" || act == "none")) {
+                        act = "convert_prev_word"
+                    }
+                    if (k == "r" && (act == "convert_next_word" || act == "reconvert" || act == "none" || act == "clause_shrink")) {
+                        act = "convert_prev_word"
+                    }
+                    map[k] = act
                 }
                 defaults.map { item ->
                     if (item.isReserved) {

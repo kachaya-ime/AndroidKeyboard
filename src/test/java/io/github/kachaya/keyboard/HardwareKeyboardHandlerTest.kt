@@ -23,13 +23,23 @@ class HardwareKeyboardHandlerTest {
         )
 
         assertEquals(
-            InputEvent.Command(InputEvent.CommandType.PREV_CLAUSE),
-            handler.resolveShortcutInputEvent(KeyEvent.KEYCODE_B, "clause_prev")
+            InputEvent.FunctionalKey(KeyEvent.KEYCODE_DPAD_LEFT),
+            handler.resolveShortcutInputEvent(KeyEvent.KEYCODE_B, "cursor_left")
         )
 
         assertEquals(
-            InputEvent.ControlKey(KeyEvent.KEYCODE_A),
+            InputEvent.Command(InputEvent.CommandType.SELECT_ALL),
             handler.resolveShortcutInputEvent(KeyEvent.KEYCODE_A, "select_all")
         )
+    }
+
+    @Test
+    fun testGetCharFromKeyCode() {
+        assertEquals("a", HardwareKeyboardHandler.getCharFromKeyCode(KeyEvent.KEYCODE_A))
+        assertEquals("z", HardwareKeyboardHandler.getCharFromKeyCode(KeyEvent.KEYCODE_Z))
+        assertEquals("[", HardwareKeyboardHandler.getCharFromKeyCode(KeyEvent.KEYCODE_LEFT_BRACKET))
+        assertEquals("]", HardwareKeyboardHandler.getCharFromKeyCode(KeyEvent.KEYCODE_RIGHT_BRACKET))
+        assertEquals("/", HardwareKeyboardHandler.getCharFromKeyCode(KeyEvent.KEYCODE_SLASH))
+        assertEquals(null, HardwareKeyboardHandler.getCharFromKeyCode(KeyEvent.KEYCODE_ENTER))
     }
 }

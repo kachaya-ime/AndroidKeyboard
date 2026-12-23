@@ -3,6 +3,7 @@
 import android.content.ClipData
 import android.content.ClipDescription
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
@@ -17,6 +18,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
@@ -24,6 +26,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.preference.PreferenceManager
 import com.google.android.flexbox.FlexboxLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -53,21 +56,14 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
     private val usedChars = mutableSetOf<String>()
 
-    /**
-     * キーボードカスタマイザーの編集対象レイアウトモード。
-     */
-    enum class EditMode {
-        NORMAL,
-        SHIFT,
-        SYMBOL
-    }
-
-    private var editMode = EditMode.NORMAL
+    private var currentLayer: Int = 0
+    private var layerNames: List<String> = emptyList()
 
     /** 単一の真実のソースとなる統合レイアウトデータ (rows x cols) */
     private var unifiedLayout: MutableList<MutableList<KeySpec>> = mutableListOf()
     private var previousLayoutState: List<List<KeySpec>>? = null
     private var hasUnsavedChanges: Boolean = false
+    private var isDragging: Boolean = false
 
     private val keyFeedbackHelper by lazy { KeyFeedbackHelper(this) }
     private lateinit var insertionIndicator: View
@@ -84,6 +80,12 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
         setContentView(R.layout.kb_activity_customizer)
 
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -93,11 +95,18 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (isDragging) {
+                    // ドラッグ中の画面端誤操作による戻るジェスチャーを無視する
+                    return
+                }
                 confirmExitIfUnsaved()
             }
         })
 
         previewContainer = findViewById(R.id.kb_preview_container)
+        previewContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateGestureExclusion()
+        }
         deleteZone = findViewById(R.id.kb_delete_zone)
         paletteSpecial = findViewById(R.id.kb_key_palette_special)
         paletteAlpha = findViewById(R.id.kb_key_palette_alpha)
@@ -120,23 +129,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         }
 
         val modeSelector = findViewById<RadioGroup>(R.id.kb_mode_selector)
-        if (targetPrefKey.contains("builtin")) {
-            modeSelector.visibility = View.GONE
-        } else if (!KeyboardLayoutManager.hasSymbolMode(targetPrefKey)) {
-            findViewById<View>(R.id.kb_radio_symbol).visibility = View.GONE
-        }
-
-        modeSelector.setOnCheckedChangeListener { _, checkedId ->
-            editMode = when (checkedId) {
-                R.id.kb_radio_shift -> EditMode.SHIFT
-                R.id.kb_radio_symbol -> EditMode.SYMBOL
-                else -> EditMode.NORMAL
-            }
-
-            renderCurrentMode()
-            updateUsedChars()
-            setupPalette()
-        }
+        setupModeSelector(modeSelector)
 
         keyFeedbackHelper.readPrefs()
 
@@ -184,9 +177,10 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         }
 
         R.id.kb_action_backup -> {
-            val fileName = when (targetPrefKey) {
-                "custom_tablet_layout" -> "${exportFilePrefix}_tablet_layout.json"
-                "custom_builtin_layout" -> "${exportFilePrefix}_builtin_layout.json"
+            val layoutName = KeyboardLayoutManager.layoutConfig.normalizeLayoutName(targetPrefKey)
+            val fileName = when (layoutName) {
+                "tablet" -> "${exportFilePrefix}_tablet_layout.json"
+                "builtin" -> "${exportFilePrefix}_builtin_layout.json"
                 else -> "${exportFilePrefix}_qwerty_layout.json"
             }
             backupLauncher.launch(fileName)
@@ -206,27 +200,72 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         else -> super.onOptionsItemSelected(item)
     }
 
-    private fun getCurrentQwertyMode(): QwertyMode = when (editMode) {
-        EditMode.NORMAL -> QwertyMode.NORMAL
-        EditMode.SHIFT -> QwertyMode.SHIFT
-        EditMode.SYMBOL -> QwertyMode.SYMBOL
+    private fun getLayerCount(): Int {
+        var maxLayer = 0
+        for (row in unifiedLayout) {
+            for (spec in row) {
+                val keys = spec.modesText.keys + spec.modesType.keys + spec.modesIcon.keys + spec.modesIconName.keys
+                if (keys.isNotEmpty()) {
+                    val m = keys.maxOrNull() ?: 0
+                    if (m > maxLayer) maxLayer = m
+                }
+            }
+        }
+        val layoutName = KeyboardLayoutManager.layoutConfig.normalizeLayoutName(targetPrefKey)
+        val defaultCount = when {
+            layoutName == "builtin" -> 1
+            layoutName == "tablet" -> 2
+            KeyboardLayoutManager.hasSymbolMode(targetPrefKey) -> 3
+            else -> 2
+        }
+        return maxOf(defaultCount, layerNames.size, maxLayer + 1)
+    }
+
+    private fun getLayerDisplayName(layerIndex: Int): String {
+        return layerNames.getOrNull(layerIndex)?.takeIf { it.isNotEmpty() } ?: "L$layerIndex"
+    }
+
+    private fun setupModeSelector(modeSelector: RadioGroup) {
+        modeSelector.removeAllViews()
+        val count = getLayerCount()
+        if (count <= 1) {
+            modeSelector.visibility = View.GONE
+            currentLayer = 0
+            return
+        }
+
+        modeSelector.visibility = View.VISIBLE
+        for (i in 0 until count) {
+            val radioButton = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = getLayerDisplayName(i)
+                tag = i
+                setPadding(16, 0, 16, 0)
+            }
+            modeSelector.addView(radioButton)
+            if (i == currentLayer) {
+                radioButton.isChecked = true
+            }
+        }
+
+        modeSelector.setOnCheckedChangeListener { group, checkedId ->
+            val checkedRb = group.findViewById<RadioButton>(checkedId)
+            val layerIndex = checkedRb?.tag as? Int ?: 0
+            currentLayer = layerIndex
+
+            renderCurrentMode()
+            updateUsedChars()
+            setupPalette()
+        }
     }
 
     private fun updateUsedChars() {
         usedChars.clear()
-        val activeModes = when {
-            targetPrefKey.contains("builtin") -> listOf(QwertyMode.NORMAL)
-            KeyboardLayoutManager.hasSymbolMode(targetPrefKey) -> listOf(
-                QwertyMode.NORMAL,
-                QwertyMode.SHIFT,
-                QwertyMode.SYMBOL
-            )
-            else -> listOf(QwertyMode.NORMAL, QwertyMode.SHIFT)
-        }
+        val count = getLayerCount()
         for (row in unifiedLayout) {
             for (spec in row) {
-                for (mode in activeModes) {
-                    val label = spec.getText(mode)
+                for (layer in 0 until count) {
+                    val label = spec.getText(layer)
                     if (label.isNotEmpty()) {
                         usedChars.add(label)
                     }
@@ -239,6 +278,9 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         val layoutName = KeyboardLayoutManager.layoutConfig.normalizeLayoutName(targetPrefKey)
         val loaded = KeyboardLayoutManager.loadUnifiedLayout(this, layoutName)
         unifiedLayout = loaded.map { it.toMutableList() }.toMutableList()
+        layerNames = KeyboardLayoutManager.loadLayerNames(this, layoutName)
+        val modeSelector = findViewById<RadioGroup>(R.id.kb_mode_selector)
+        setupModeSelector(modeSelector)
         renderCurrentMode()
         updateUsedChars()
         setupPalette()
@@ -246,7 +288,6 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
 
     private fun renderCurrentMode() {
         previewContainer.removeAllViews()
-        val qwertyMode = getCurrentQwertyMode()
 
         if (unifiedLayout.isEmpty()) {
             unifiedLayout.add(mutableListOf())
@@ -268,7 +309,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 rowLayout.addView(tv)
             } else {
                 for ((c, spec) in rowSpecs.withIndex()) {
-                    rowLayout.addView(createKeyViewForSpec(spec, qwertyMode, r, c))
+                    rowLayout.addView(createKeyViewForSpec(spec, currentLayer, r, c))
                 }
             }
             previewContainer.addView(rowLayout)
@@ -292,15 +333,11 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         return (screenWidth - totalPadding - scrollbarWidth) / 10
     }
 
-    private fun createKeyViewForSpec(spec: KeySpec, qwertyMode: QwertyMode, r: Int, c: Int): View {
-        val text = spec.getText(qwertyMode)
-        val type = spec.getType(qwertyMode)
-        val code = KeyConfigActionMapper.mapKeyTypeToCode(type)
-        val config = KeyConfig(label = text, weight = spec.weight, code = code)
+    private fun createKeyViewForSpec(spec: KeySpec, layerIndex: Int, r: Int, c: Int): View {
+        val model = KeyPresentationResolver.resolve(spec, layerIndex, context = this)
+        val config = KeyConfig(label = model.rawText, weight = spec.weight, code = model.code)
 
-        val isGap = type == KeyType.GAP || text == "GAP"
-
-        val view: View = if (isGap) {
+        val view: View = if (model.isGap) {
             TextView(this).apply {
                 this.text = "Gap"
                 gravity = Gravity.CENTER
@@ -313,7 +350,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 alpha = 0.6f
             }
         } else {
-            KeyViewFactory.createKeyButton(this, config).apply {
+            KeyViewFactory.createKeyButton(this, model, tag = config).apply {
                 minWidth = 0
                 minimumWidth = 0
                 layoutParams = LinearLayout.LayoutParams(
@@ -350,8 +387,8 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
         val paletteMargin = 0
         val buttonHeight = resources.getDimension(R.dimen.kb_button_height).toInt()
 
-        val isGap = config.code == KeyConfig.CODE_GAP || config.label == "GAP"
-        val view: View = if (isGap) {
+        val model = KeyPresentationResolver.resolve(config)
+        val view: View = if (model.isGap) {
             TextView(this).apply {
                 this.text = "Gap"
                 gravity = Gravity.CENTER
@@ -363,7 +400,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 setTextColor(Color.WHITE)
             }
         } else {
-            KeyViewFactory.createKeyButton(this, config).apply {
+            KeyViewFactory.createKeyButton(this, model, tag = config).apply {
                 alpha = 1.0f
                 setTextColor(if (config.label in usedChars) Color.WHITE else Color.GRAY)
                 layoutParams = FlexboxLayout.LayoutParams(paletteItemWidth, buttonHeight).apply {
@@ -398,10 +435,9 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             setPadding(40, 20, 40, 20)
         }
 
-        val qwertyMode = getCurrentQwertyMode()
-        val isGap = spec.getType(qwertyMode) == KeyType.GAP || spec.getText(qwertyMode) == "GAP"
-        val currentText = spec.getText(qwertyMode)
-        val currentCode = KeyConfigActionMapper.mapKeyTypeToCode(spec.getType(qwertyMode))
+        val isGap = spec.getType(currentLayer) == KeyType.GAP || spec.getText(currentLayer) == "GAP"
+        val currentText = spec.getText(currentLayer)
+        val currentCode = KeyConfigActionMapper.mapKeyTypeToCode(spec.getType(currentLayer))
 
         val currentConfig = KeyConfig(label = currentText, weight = spec.weight, code = currentCode)
 
@@ -415,8 +451,9 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         }
 
+        val displayName = getLayerDisplayName(currentLayer)
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (isGap) "GAPの調整" else "キーの編集 (${editMode.name}面)")
+            .setTitle(if (isGap) "GAPの調整" else "キーの編集 ($displayName)")
             .setView(layout)
             .setPositiveButton("OK") { _, _ ->
                 try {
@@ -428,33 +465,42 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                     val newType = KeyConfigActionMapper.mapCodeToKeyType(currentConfig.code)
                     val safeWeight = if (weight > 0) weight else spec.weight
 
-                    val updatedSpec = when (editMode) {
-                        EditMode.NORMAL -> {
-                            val followShift = spec.shiftText.isEmpty() || spec.shiftText == spec.normalText || spec.shiftText == spec.normalText.uppercase()
-                            val followSymbol = spec.symbolText.isEmpty() || spec.symbolText == spec.normalText
-                            spec.copy(
-                                normalText = newText,
-                                normalType = newType,
-                                shiftText = if (followShift) (if (newText.length == 1 && newText[0].isLowerCase()) newText.uppercase() else newText) else spec.shiftText,
-                                shiftType = if (spec.shiftType == spec.normalType) newType else spec.shiftType,
-                                symbolText = if (followSymbol) newText else spec.symbolText,
-                                symbolType = if (spec.symbolType == spec.normalType) newType else spec.symbolType,
-                                ctrlText = newText,
-                                ctrlType = newType,
-                                weight = safeWeight
-                            )
+                    val updatedSpec = if (currentLayer == 0) {
+                        val followShift = spec.shiftText.isEmpty() || spec.shiftText == spec.normalText || spec.shiftText == spec.normalText.uppercase()
+                        val followSymbol = spec.symbolText.isEmpty() || spec.symbolText == spec.normalText
+                        val shiftText = if (followShift) (if (newText.length == 1 && newText[0].isLowerCase()) newText.uppercase() else newText) else spec.shiftText
+                        val shiftType = if (spec.shiftType == spec.normalType) newType else spec.shiftType
+                        val symbolText = if (followSymbol) newText else spec.symbolText
+                        val symbolType = if (spec.symbolType == spec.normalType) newType else spec.symbolType
+
+                        val modesText = spec.modesText.toMutableMap().apply {
+                            put(0, newText)
+                            if (followShift && containsKey(1)) put(1, shiftText)
+                            if (followSymbol && containsKey(2)) put(2, symbolText)
                         }
-                        EditMode.SHIFT -> spec.copy(
-                            shiftText = newText,
-                            shiftType = newType,
+                        val modesType = spec.modesType.toMutableMap().apply {
+                            put(0, newType)
+                            if (spec.shiftType == spec.normalType && containsKey(1)) put(1, shiftType)
+                            if (spec.symbolType == spec.normalType && containsKey(2)) put(2, symbolType)
+                        }
+
+                        spec.copy(
+                            normalText = newText,
+                            normalType = newType,
+                            shiftText = shiftText,
+                            shiftType = shiftType,
+                            symbolText = symbolText,
+                            symbolType = symbolType,
+                            ctrlText = newText,
+                            ctrlType = newType,
+                            modesText = modesText,
+                            modesType = modesType,
                             weight = safeWeight
                         )
-                        EditMode.SYMBOL -> spec.copy(
-                            symbolText = newText,
-                            symbolType = newType,
-                            weight = safeWeight
-                        )
+                    } else {
+                        spec.withLayerValue(currentLayer, newText, newType).copy(weight = safeWeight)
                     }
+
                     unifiedLayout[r][c] = updatedSpec
                     renderCurrentMode()
                     updateUsedChars()
@@ -462,7 +508,11 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 } catch (_: Exception) {}
             }
             .setNegativeButton("キャンセル", null)
-            .show()
+            .create()
+            .apply {
+                window?.setWindowAnimations(0)
+                show()
+            }
     }
 
     private fun interface KeyConfigProvider {
@@ -621,7 +671,11 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 finish()
             }
             .setNegativeButton("キャンセル", null)
-            .show()
+            .create()
+            .apply {
+                window?.setWindowAnimations(0)
+                show()
+            }
     }
 
     /**
@@ -629,7 +683,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
      */
     private fun saveLayout() {
         val layoutName = KeyboardLayoutManager.layoutConfig.normalizeLayoutName(targetPrefKey)
-        KeyboardLayoutManager.saveUnifiedLayout(this, layoutName, unifiedLayout)
+        KeyboardLayoutManager.saveUnifiedLayout(this, layoutName, unifiedLayout, layerNames)
 
         PreferenceManager.getDefaultSharedPreferences(this).edit()
             .putLong(KeyboardLayoutManager.PREF_LAYOUT_UPDATED, System.currentTimeMillis())
@@ -674,7 +728,11 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 }.show()
             }
             .setNegativeButton("キャンセル", null)
-            .show()
+            .create()
+            .apply {
+                window?.setWindowAnimations(0)
+                show()
+            }
     }
 
     /**
@@ -686,7 +744,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             contentResolver.openOutputStream(uri, "wt")?.use { os ->
                 saveLayout()
                 val layoutName = KeyboardLayoutManager.layoutConfig.normalizeLayoutName(targetPrefKey)
-                val jsonString = KeyboardLayoutParser.toJson(layoutName.uppercase(), unifiedLayout)
+                val jsonString = KeyboardLayoutParser.toJson(layoutName.uppercase(), unifiedLayout, layerNames)
                 os.write(jsonString.toByteArray(Charsets.UTF_8))
                 Toast.makeText(this, "配置をバックアップしました", Toast.LENGTH_SHORT).show()
             }
@@ -707,8 +765,14 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                     val parsed = KeyboardLayoutParser.parse(this, jsonString)
                     if (parsed.isNotEmpty()) {
                         unifiedLayout = parsed.map { it.toMutableList() }.toMutableList()
+                        val restoredLayerNames = KeyboardLayoutParser.parseLayerNames(jsonString)
+                        if (restoredLayerNames.isNotEmpty()) {
+                            layerNames = restoredLayerNames
+                        }
                         val layoutName = KeyboardLayoutManager.layoutConfig.normalizeLayoutName(targetPrefKey)
-                        KeyboardLayoutManager.saveUnifiedLayout(this, layoutName, unifiedLayout)
+                        KeyboardLayoutManager.saveUnifiedLayout(this, layoutName, unifiedLayout, layerNames)
+                        val modeSelector = findViewById<RadioGroup>(R.id.kb_mode_selector)
+                        setupModeSelector(modeSelector)
                         renderCurrentMode()
                         updateUsedChars()
                         setupPalette()
@@ -769,6 +833,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
             val owner = v as ViewGroup
             when (event.action) {
                 DragEvent.ACTION_DRAG_STARTED -> {
+                    isDragging = true
                     val dragged = event.localState as? View
                     if (dragged != null && dragged.width > 0) {
                         insertionIndicator.layoutParams = LinearLayout.LayoutParams(
@@ -790,7 +855,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                     val viewIndex = getChildViewIndexFromCleanIndex(owner, cleanIndex)
                     if (insertionIndicator.parent !== owner || owner.indexOfChild(insertionIndicator) != viewIndex) {
                         (insertionIndicator.parent as? ViewGroup)?.removeView(insertionIndicator)
-                        owner.addView(insertionIndicator, viewIndex)
+                        owner.addView(insertionIndicator, viewIndex.coerceIn(0, owner.childCount))
                     }
                 }
 
@@ -840,6 +905,7 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 }
 
                 DragEvent.ACTION_DRAG_ENDED -> {
+                    isDragging = false
                     owner.setBackgroundColor(Color.TRANSPARENT)
                     if (insertionIndicator.parent === owner) {
                         owner.removeView(insertionIndicator)
@@ -893,6 +959,26 @@ class KeyboardCustomizerActivity : AppCompatActivity() {
                 accumulatedWeight += w
             }
             return weights.size
+        }
+    }
+
+    private fun updateGestureExclusion() {
+        if (previewContainer.width > 0 && previewContainer.height > 0) {
+            val maxExclusionHeight = (200 * resources.displayMetrics.density).toInt()
+            val exclusionHeight = previewContainer.height.coerceAtMost(maxExclusionHeight)
+            // キーボード編集エリア全体の縦幅（最大200dpまで）の左右端（幅全体）をジェスチャー除外領域として指定
+            val rect = Rect(0, 0, previewContainer.width, exclusionHeight)
+            ViewCompat.setSystemGestureExclusionRects(previewContainer, listOf(rect))
+        }
+    }
+
+    override fun finish() {
+        super.finish()
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
         }
     }
 

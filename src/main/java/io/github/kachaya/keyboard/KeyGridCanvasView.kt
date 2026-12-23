@@ -6,9 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import android.text.Layout
-import android.text.Spanned
-import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.util.SparseArray
@@ -35,7 +32,36 @@ data class CanvasKey(
     var repeatable: Boolean = false,
     var tag: Any? = null,
     val rect: RectF = RectF()
-)
+) {
+    fun applyPresentation(model: KeyPresentationModel) {
+        weight = model.weight
+        isGap = model.isGap
+        label = model.label
+        iconResId = model.iconResId
+        backgroundType = model.backgroundType
+    }
+
+    companion object {
+        fun from(
+            model: KeyPresentationModel,
+            tag: Any? = null,
+            repeatable: Boolean = false,
+            subText: String = "",
+            subText2: String = ""
+        ): CanvasKey = CanvasKey(
+            weight = model.weight,
+            isGap = model.isGap,
+            isEnabled = true,
+            label = model.label,
+            subText = subText,
+            subText2 = subText2,
+            iconResId = model.iconResId,
+            backgroundType = model.backgroundType,
+            repeatable = repeatable,
+            tag = tag
+        )
+    }
+}
 
 /**
  * 複数のキーを単一の [Canvas] に直接描画し、`pointerId` ベースのマルチタッチ・
@@ -330,20 +356,13 @@ class KeyGridCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Spanned テキスト（ニコタッチの言語切替 "あ1" 等）
-        val label = key.label
-        if (label is Spanned && key.rect.width() > 0f) {
-            drawSpannedText(canvas, key, label, textColor)
-            return
-        }
-
-        // 3. ニコタッチのメイン文字 + サブテキスト2段
+        // 2. ニコタッチのメイン文字 + サブテキスト2段
         if (key.isNikoStyle && (key.subText.isNotEmpty() || key.subText2.isNotEmpty())) {
             drawNikoKeyText(canvas, key, textColor)
             return
         }
 
-        // 4. 通常テキストラベル
+        // 3. 通常テキストラベル
         drawStandardText(canvas, key, textColor)
     }
 
@@ -367,23 +386,6 @@ class KeyGridCanvasView @JvmOverloads constructor(
             iconCache.put(resId, drawable)
         }
         return drawable
-    }
-
-    private fun drawSpannedText(canvas: Canvas, key: CanvasKey, text: Spanned, textColor: Int) {
-        mainTextPaint.textSize = 16f * density
-        mainTextPaint.color = textColor
-        mainTextPaint.textAlign = Paint.Align.LEFT
-
-        val widthPx = key.rect.width().toInt().coerceAtLeast(1)
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, mainTextPaint, widthPx)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .build()
-
-        canvas.save()
-        val y = key.rect.top + (key.rect.height() - layout.height) / 2f
-        canvas.translate(key.rect.left, y)
-        layout.draw(canvas)
-        canvas.restore()
     }
 
     private fun drawNikoKeyText(canvas: Canvas, key: CanvasKey, textColor: Int) {

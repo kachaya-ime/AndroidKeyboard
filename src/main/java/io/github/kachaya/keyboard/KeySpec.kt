@@ -159,10 +159,29 @@ data class KeySpec(
     /**
      * 指定されたモードに応じたテキストとタイプを更新した新しい KeySpec を生成します。
      */
-    fun withModeValue(mode: QwertyMode, text: String, type: KeyType = KeyType.CHARACTER): KeySpec = when (mode) {
-        QwertyMode.NORMAL -> copy(normalText = text, normalType = type)
-        QwertyMode.SHIFT -> copy(shiftText = text, shiftType = type)
-        QwertyMode.SYMBOL -> copy(symbolText = text, symbolType = type)
-        QwertyMode.CTRL -> copy(ctrlText = text, ctrlType = type)
+    fun withModeValue(mode: QwertyMode, text: String, type: KeyType = KeyType.CHARACTER): KeySpec =
+        withLayerValue(mode.ordinal, text, type)
+
+    /**
+     * 指定されたレイヤー（S0, S1, ...）に応じたテキストとタイプを更新した新しい KeySpec を生成します。
+     */
+    fun withLayerValue(layerIndex: Int, text: String, type: KeyType = KeyType.CHARACTER): KeySpec {
+        val newModesText = modesText.toMutableMap()
+        val newModesType = modesType.toMutableMap()
+        newModesText[layerIndex] = text
+        newModesType[layerIndex] = type
+
+        val updated = when (layerIndex) {
+            0 -> copy(normalText = text, normalType = type)
+            1 -> copy(shiftText = text, shiftType = type)
+            2 -> copy(symbolText = text, symbolType = type)
+            3 -> copy(ctrlText = text, ctrlType = type)
+            else -> this
+        }
+
+        return updated.copy(
+            modesText = newModesText,
+            modesType = newModesType
+        )
     }
 }

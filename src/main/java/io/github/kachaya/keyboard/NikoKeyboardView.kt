@@ -148,10 +148,14 @@ class NikoKeyboardView @JvmOverloads constructor(
                         normalType = modeType
                     )
                     val defaultIconRes = spec.getIcon(modeIdx)
-                    val iconRes = KeyIconResolver.getDrawableResId(modeType, currentEditorInfo, defaultIconRes)
+                    val isNum = currentInputMode == InputMode.NUMERIC
+                    val iconRes = if (modeType == KeyType.NIKO_LANG) {
+                        KeyIconResolver.getNikoLangKeyDrawableResId(isNum)
+                    } else {
+                        KeyIconResolver.getDrawableResId(modeType, currentEditorInfo, defaultIconRes)
+                    }
                     val label: CharSequence = when {
                         iconRes != 0 -> ""
-                        modeType == KeyType.NIKO_LANG -> KeyTextBuilder.buildInputModeKeyText(context, currentInputMode)
                         else -> modeText
                     }
                     val showSubText = modeType.isNikoKey && !isStage2
@@ -249,11 +253,12 @@ class NikoKeyboardView @JvmOverloads constructor(
 
             KeyType.NIKO_LANG -> {
                 currentModeIndex = 0
-                currentInputMode = when (currentInputMode) {
-                    InputMode.HIRAGANA -> InputMode.NUMERIC
-                    InputMode.NUMERIC -> InputMode.ALPHANUMERIC
-                    else -> InputMode.HIRAGANA
+                currentInputMode = if (currentInputMode == InputMode.NUMERIC) {
+                    InputMode.HIRAGANA
+                } else {
+                    InputMode.NUMERIC
                 }
+                rebuildLayout()
                 onAction?.invoke(InputEvent.Command(InputEvent.CommandType.NIKO_TOGGLE_LANG))
             }
 

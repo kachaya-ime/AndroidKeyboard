@@ -91,6 +91,7 @@ data class KeyConfig(
         const val CODE_PREV_CANDIDATE = 40
         const val CODE_NEXT_CANDIDATE = 41
         const val CODE_COMMIT_CANDIDATE = 42
+        const val CODE_LANG = 43
 
         /** ファイル保存用の識別名に変換します */
         fun codeToString(code: Int): String? = when (code) {
@@ -108,6 +109,7 @@ data class KeyConfig(
             CODE_GAP -> "GAP"
             CODE_ABC -> "ABC"
             CODE_ESC -> "ESC"
+            CODE_LANG -> "LANG"
             CODE_MODE_0 -> "S0"
             CODE_MODE_1 -> "S1"
             CODE_MODE_2 -> "S2"
@@ -153,22 +155,22 @@ data class KeyConfig(
                 "GAP" -> CODE_GAP
                 "ABC" -> CODE_ABC
                 "ESC", "ESCAPE" -> CODE_ESC
-                "S0", "TO_S0" -> CODE_MODE_0
-                "S1", "TO_S1" -> CODE_MODE_1
-                "S2", "TO_S2" -> CODE_MODE_2
-                "S3", "TO_S3" -> CODE_MODE_3
-                "S4", "TO_S4" -> CODE_MODE_4
-                "S5", "TO_S5" -> CODE_MODE_5
-                "S6", "TO_S6" -> CODE_MODE_6
-                "S7", "TO_S7" -> CODE_MODE_7
-                "S8", "TO_S8" -> CODE_MODE_8
-                "S9", "TO_S9" -> CODE_MODE_9
-                "S10", "TO_S10" -> CODE_MODE_10
-                "S11", "TO_S11" -> CODE_MODE_11
-                "S12", "TO_S12" -> CODE_MODE_12
-                "S13", "TO_S13" -> CODE_MODE_13
-                "S14", "TO_S14" -> CODE_MODE_14
-                "S15", "TO_S15" -> CODE_MODE_15
+                "L0", "TO_L0", "S0", "TO_S0" -> CODE_MODE_0
+                "L1", "TO_L1", "S1", "TO_S1" -> CODE_MODE_1
+                "L2", "TO_L2", "S2", "TO_S2" -> CODE_MODE_2
+                "L3", "TO_L3", "S3", "TO_S3" -> CODE_MODE_3
+                "L4", "TO_L4", "S4", "TO_S4" -> CODE_MODE_4
+                "L5", "TO_L5", "S5", "TO_S5" -> CODE_MODE_5
+                "L6", "TO_L6", "S6", "TO_S6" -> CODE_MODE_6
+                "L7", "TO_L7", "S7", "TO_S7" -> CODE_MODE_7
+                "L8", "TO_L8", "S8", "TO_S8" -> CODE_MODE_8
+                "L9", "TO_L9", "S9", "TO_S9" -> CODE_MODE_9
+                "L10", "TO_L10", "S10", "TO_S10" -> CODE_MODE_10
+                "L11", "TO_L11", "S11", "TO_S11" -> CODE_MODE_11
+                "L12", "TO_L12", "S12", "TO_S12" -> CODE_MODE_12
+                "L13", "TO_L13", "S13", "TO_S13" -> CODE_MODE_13
+                "L14", "TO_L14", "S14", "TO_S14" -> CODE_MODE_14
+                "L15", "TO_L15", "S15", "TO_S15" -> CODE_MODE_15
                 "SETTINGS" -> CODE_SETTINGS
                 "CLAUSE_SHRINK" -> CODE_CLAUSE_SHRINK
                 "CLAUSE_EXTEND" -> CODE_CLAUSE_EXTEND
@@ -177,6 +179,7 @@ data class KeyConfig(
                 "PREV_CANDIDATE" -> CODE_PREV_CANDIDATE
                 "NEXT_CANDIDATE" -> CODE_NEXT_CANDIDATE
                 "COMMIT_CANDIDATE" -> CODE_COMMIT_CANDIDATE
+                "LANG" -> CODE_LANG
                 else -> CODE_NONE
             }
         }
@@ -197,6 +200,7 @@ data class KeyConfig(
             CODE_SYM -> "@!?"
             CODE_GAP -> "Gap"
             CODE_ABC -> "abc"
+            CODE_LANG -> "あa"
             in CODE_MODE_0..CODE_MODE_15 -> "Set ${code - CODE_MODE_0}"
             CODE_SETTINGS -> "⚙"
             CODE_CLAUSE_SHRINK -> "◀短く"

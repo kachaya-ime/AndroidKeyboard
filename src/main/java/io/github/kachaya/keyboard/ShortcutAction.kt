@@ -62,16 +62,15 @@ enum class ShortcutAction(
     KILL_LINE_BACKWARD("kill_line_backward", "行頭まで削除", isConfigurable = false),
     KILL_WORD_BACKWARD("kill_word_backward", "単語単位で削除", isConfigurable = false),
     KANA_KEY("kana_key", "確定 / かなキー", isConfigurable = false),
-    CANCEL("cancel", "キャンセル", isConfigurable = false),
+    CANCEL("cancel", "キャンセル"),
     TOGGLE_EN_JP("toggle_en_jp", "英語 / 日本語切替", isConfigurable = false),
     RE_CONVERSION("re_conversion", "再変換", isConfigurable = false),
-    FORWARD_DELETE("forward_delete", "カーソル右削除", isConfigurable = false),
+    FORWARD_DELETE("forward_delete", "カーソル右削除 (Delete)"),
     TOGGLE_KANA("toggle_kana", "かな / カナ切替", isConfigurable = false),
     OPEN_EMOJI("open_emoji", "絵文字ピッカーを開く", isConfigurable = false),
-    INSERT_NEWLINE("insert_newline", "送信せずに改行 (Shift+Enter)", isConfigurable = false),
+    INSERT_NEWLINE("insert_newline", "送信せずに改行 (Shift+Enter)"),
     DELETE_CHAR("delete_char", "1文字削除", isConfigurable = false),
     CONVERT_PREV_WORD("convert_prev_word", "前単語変換", isConfigurable = false),
-    CONVERT_NEXT_WORD("convert_next_word", "次単語変換", isConfigurable = false),
     COMPLETION("completion", "補完", isConfigurable = false);
 
     /**
@@ -96,19 +95,28 @@ enum class ShortcutAction(
         CURSOR_UP -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_DPAD_UP)
         CURSOR_DOWN -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_DPAD_DOWN)
         COMMIT -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_ENTER)
-        ESCAPE, CANCEL -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_ESCAPE)
+        INSERT_NEWLINE -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_ENTER, isShifted = true)
+        ESCAPE -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_ESCAPE)
         BACKSPACE, DELETE_CHAR -> InputEvent.FunctionalKey(KeyEvent.KEYCODE_DEL)
-        DELETE_FORWARD -> InputEvent.Command(InputEvent.CommandType.DELETE_FORWARD)
+        DELETE_FORWARD, FORWARD_DELETE -> InputEvent.Command(InputEvent.CommandType.DELETE_FORWARD)
         NEXT_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.NEXT_CANDIDATE)
         PREV_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.PREV_CANDIDATE)
         FULL_WIDTH_SPACE -> InputEvent.Command(InputEvent.CommandType.FULL_WIDTH_SPACE)
         LAUNCH_SETTINGS -> InputEvent.Command(InputEvent.CommandType.LAUNCH_SETTINGS)
+        SELECT_ALL -> InputEvent.Command(InputEvent.CommandType.SELECT_ALL)
+        UNDO -> InputEvent.Command(InputEvent.CommandType.UNDO)
+        CUT -> InputEvent.Command(InputEvent.CommandType.CUT)
+        COPY -> InputEvent.Command(InputEvent.CommandType.COPY)
+        PASTE -> InputEvent.Command(InputEvent.CommandType.PASTE)
         else -> if (keyCode != 0) InputEvent.ControlKey(keyCode) else InputEvent.Shortcut(this)
     }
 
     companion object {
-        fun fromId(id: String?): ShortcutAction =
-            if (id == null) NONE else entries.firstOrNull { it.id == id } ?: NONE
+        fun fromId(id: String?): ShortcutAction = when (id) {
+            "skk_kana_mode" -> KANA_KEY
+            "skk_kanji_mode" -> TOGGLE_KANA
+            else -> if (id == null) NONE else entries.firstOrNull { it.id == id } ?: NONE
+        }
 
         val configurableActionIds: List<String>
             get() = entries.filter { it.isConfigurable }.map { it.id }

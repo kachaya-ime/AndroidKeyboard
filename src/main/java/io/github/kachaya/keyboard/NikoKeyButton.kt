@@ -204,23 +204,15 @@ class NikoKeyButton @JvmOverloads constructor(
     }
 
     private fun drawNikoLangText(canvas: Canvas) {
-        val textLayout = if (width > 0) {
-            val spannable = KeyTextBuilder.buildInputModeKeyText(context, currentInputMode)
-            val textPaint = TextPaint().apply {
-                isAntiAlias = true
-                textSize = 16f * density
-            }
-            android.text.StaticLayout.Builder.obtain(
-                spannable, 0, spannable.length, textPaint, width
-            ).setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).build()
-        } else null
-
-        if (textLayout != null) {
-            canvas.save()
-            val y = (height - textLayout.height) / 2f
-            canvas.translate(0f, y)
-            textLayout.draw(canvas)
-            canvas.restore()
+        val iconRes = KeyIconResolver.getNikoLangKeyDrawableResId(currentInputMode == InputMode.NUMERIC)
+        val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate()
+        if (drawable != null) {
+            DrawableCompat.setTint(drawable, currentTextColor)
+            val iconSize = (20f * density).toInt()
+            val cx = width / 2
+            val cy = height / 2
+            drawable.setBounds(cx - iconSize / 2, cy - iconSize / 2, cx + iconSize / 2, cy + iconSize / 2)
+            drawable.draw(canvas)
         } else {
             mainPaint.textSize = 16f * density
             mainPaint.color = currentTextColor

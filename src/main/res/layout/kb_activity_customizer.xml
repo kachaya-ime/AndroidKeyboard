@@ -12,27 +12,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="horizontal"
-        android:padding="4dp">
-
-        <RadioButton
-            android:id="@+id/kb_radio_normal"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="通常" />
-
-        <RadioButton
-            android:id="@+id/kb_radio_shift"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Shift" />
-
-        <RadioButton
-            android:id="@+id/kb_radio_symbol"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="記号" />
-    </RadioGroup>
+        android:padding="4dp" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -51,6 +31,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="#121416"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:orientation="vertical">
                 <!-- 編集中のキーボードがここに表示される -->
             </LinearLayout>
@@ -70,6 +52,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="#191C1E"
+                app:tabIndicatorAnimationDuration="0"
                 app:tabIndicatorColor="#FFFFFF"
                 app:tabMode="fixed"
                 app:tabSelectedTextColor="#FFFFFF"

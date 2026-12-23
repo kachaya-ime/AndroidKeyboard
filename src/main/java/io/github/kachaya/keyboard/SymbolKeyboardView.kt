@@ -83,7 +83,7 @@ class SymbolKeyboardView @JvmOverloads constructor(
         val unified = KeyboardLayoutManager.loadUnifiedLayout(context, layoutName)
         val maxMode = unified.flatMap { row ->
             row.flatMap { spec ->
-                spec.modesText.keys + spec.modesType.keys + spec.modesIcon.keys
+                spec.modesText.keys + spec.modesType.keys + spec.modesIcon.keys + spec.modesIconName.keys
             }
         }.maxOrNull() ?: 0
 
@@ -160,27 +160,12 @@ class SymbolKeyboardView @JvmOverloads constructor(
         val row = mutableListOf<CanvasKey>()
 
         for (item in currentPage) {
-            val config = item.config
-            if (config.code == KeyConfig.CODE_GAP) {
-                row.add(CanvasKey(weight = config.weight, isGap = true))
-            } else {
-                val isFunctional = config.code != KeyConfig.CODE_NONE
-                val iconRes = KeyIconResolver.getDrawableResId(
-                    code = config.code,
-                    editorInfo = currentEditorInfo,
-                    defaultResId = item.defaultIconResId
-                )
-                row.add(
-                    CanvasKey(
-                        weight = config.weight,
-                        isEnabled = true,
-                        label = if (iconRes != 0) "" else config.label,
-                        iconResId = iconRes,
-                        backgroundType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL,
-                        tag = config
-                    )
-                )
-            }
+            val model = KeyPresentationResolver.resolve(
+                config = item.config,
+                editorInfo = currentEditorInfo,
+                defaultIconResId = item.defaultIconResId
+            )
+            row.add(CanvasKey.from(model, tag = item.config))
         }
 
         gridView.setRows(if (row.isEmpty()) emptyList() else listOf(row))

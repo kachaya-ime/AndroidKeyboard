@@ -464,7 +464,6 @@ open class InputView @JvmOverloads constructor(
             when (currentModeIndex) {
                 1 -> "A"
                 2 -> "1"
-                3 -> "Ctrl"
                 else -> "あ"
             }
         }
@@ -485,8 +484,13 @@ open class InputView @JvmOverloads constructor(
             isControl = false
             changed = true
         }
-        if (currentModeIndex != 0) {
-            currentModeIndex = 0
+        val targetMode = when {
+            isShiftLocked -> 1
+            isSymbolLocked -> 2
+            else -> 0
+        }
+        if (currentModeIndex != targetMode) {
+            currentModeIndex = targetMode
             changed = true
         }
         if (changed) {
@@ -516,10 +520,6 @@ open class InputView @JvmOverloads constructor(
 
                 config.code == KeyConfig.CODE_CTRL -> {
                     isControl = !isControl
-                    isShifted = isShiftLocked && !isControl
-                    isSymbol = false
-                    isSymbolLocked = false
-                    currentModeIndex = if (isControl) 3 else 0
                     updateKeys()
                     return
                 }
@@ -556,7 +556,6 @@ open class InputView @JvmOverloads constructor(
                     isShiftLocked = false
                     isSymbol = (currentModeIndex == 2)
                     isSymbolLocked = false
-                    isControl = (currentModeIndex == 3)
                     updateKeys()
                     return
                 }
@@ -782,7 +781,7 @@ open class InputView @JvmOverloads constructor(
      * @param message 表示するテキスト
      * @param autoDismissDelayMs 自動消去までの時間（ミリ秒、デフォルト: 1000ms）
      */
-    fun showTooltip(message: String, autoDismissDelayMs: Long = 1000L) {
+    fun showTooltip(message: String, autoDismissDelayMs: Long = 1000L, tooltipPosition: String = "top") {
         val valid = isCursorAnchorValid || (listener?.isCursorAnchorValid == true)
         val cX = if (!cursorX.isNaN()) cursorX else (listener?.cursorX ?: Float.NaN)
         val cBottom = if (!cursorYBottom.isNaN()) cursorYBottom else (listener?.cursorBottom ?: Float.NaN)
@@ -794,7 +793,8 @@ open class InputView @JvmOverloads constructor(
             cursorX = cX,
             cursorYBottom = cBottom,
             cursorYTop = cTop,
-            autoDismissDelayMs = autoDismissDelayMs
+            autoDismissDelayMs = autoDismissDelayMs,
+            tooltipPosition = tooltipPosition
         )
     }
 

@@ -1,142 +1,156 @@
 {
   "name": "NikoTouch",
+  "layers": [
+    "トップ",
+    "あ行",
+    "か行",
+    "さ行",
+    "た行",
+    "な行",
+    "は行",
+    "ま行",
+    "や行",
+    "ら行",
+    "わ行",
+    "数字"
+  ],
   "rows": [
     [
       {
-        "s0": "Esc", "s0Type": "ESC",
-        "s1": "戻る", "s1Type": "S0",
-        "s2": "戻る", "s2Type": "S0",
-        "s3": "戻る", "s3Type": "S0",
-        "s4": "戻る", "s4Type": "S0",
-        "s5": "戻る", "s5Type": "S0",
-        "s6": "戻る", "s6Type": "S0",
-        "s7": "戻る", "s7Type": "S0",
-        "s8": "戻る", "s8Type": "S0",
-        "s9": "戻る", "s9Type": "S0",
-        "s10": "戻る", "s10Type": "S0",
-        "s11": "Esc", "s11Type": "ESC"
+        "l0": "Esc", "l0Type": "ESC",
+        "l1": "戻る", "l1Type": "L0",
+        "l2": "戻る", "l2Type": "L0",
+        "l3": "戻る", "l3Type": "L0",
+        "l4": "戻る", "l4Type": "L0",
+        "l5": "戻る", "l5Type": "L0",
+        "l6": "戻る", "l6Type": "L0",
+        "l7": "戻る", "l7Type": "L0",
+        "l8": "戻る", "l8Type": "L0",
+        "l9": "戻る", "l9Type": "L0",
+        "l10": "戻る", "l10Type": "L0",
+        "l11": "Esc", "l11Type": "ESC"
       },
       {
-        "s0": "あ", "s0Type": "S1",
-        "s1": "あ", "s2": "か", "s3": "さ", "s4": "た", "s5": "な", "s6": "は", "s7": "ま", "s8": "や", "s9": "ら", "s10": "わ",
-        "s11": "1", "s11Type": "CHARACTER"
+        "l0": "あ", "l0Type": "L1",
+        "l1": "あ", "l2": "か", "l3": "さ", "l4": "た", "l5": "な", "l6": "は", "l7": "ま", "l8": "や", "l9": "ら", "l10": "わ",
+        "l11": "1", "l11Type": "CHARACTER"
       },
       {
-        "s0": "か", "s0Type": "S2",
-        "s1": "い", "s2": "き", "s3": "し", "s4": "ち", "s5": "に", "s6": "ひ", "s7": "み", "s8": "ゆ", "s9": "り", "s10": "を",
-        "s11": "2", "s11Type": "CHARACTER"
+        "l0": "か", "l0Type": "L2",
+        "l1": "い", "l2": "き", "l3": "し", "l4": "ち", "l5": "に", "l6": "ひ", "l7": "み", "l8": "ゆ", "l9": "り", "l10": "を",
+        "l11": "2", "l11Type": "CHARACTER"
       },
       {
-        "s0": "さ", "s0Type": "S3",
-        "s1": "う", "s2": "く", "s3": "す", "s4": "つ", "s5": "ぬ", "s6": "ふ", "s7": "む", "s8": "よ", "s9": "る", "s10": "ん",
-        "s11": "3", "s11Type": "CHARACTER"
+        "l0": "さ", "l0Type": "L3",
+        "l1": "う", "l2": "く", "l3": "す", "l4": "つ", "l5": "ぬ", "l6": "ふ", "l7": "む", "l8": "よ", "l9": "る", "l10": "ん",
+        "l11": "3", "l11Type": "CHARACTER"
       },
       {
-        "s0Type": "BACKSPACE", "repeatable": true,
-        "s11Type": "BACKSPACE"
+        "l0Type": "BACKSPACE", "repeatable": true,
+        "l11Type": "BACKSPACE"
       }
     ],
     [
       {
-        "s0Type": "DPAD_LEFT", "repeatable": true,
-        "s11Type": "DPAD_LEFT"
+        "l0Type": "DPAD_LEFT", "repeatable": true,
+        "l11Type": "DPAD_LEFT"
       },
       {
-        "s0": "た", "s0Type": "S4",
-        "s1": "え", "s2": "け", "s3": "せ", "s4": "て", "s5": "ね", "s6": "へ", "s7": "め", "s8": "ゃ", "s9": "れ", "s10": "、",
-        "s11": "4", "s11Type": "CHARACTER"
+        "l0": "た", "l0Type": "L4",
+        "l1": "え", "l2": "け", "l3": "せ", "l4": "て", "l5": "ね", "l6": "へ", "l7": "め", "l8": "ゃ", "l9": "れ", "l10": "、",
+        "l11": "4", "l11Type": "CHARACTER"
       },
       {
-        "s0": "な", "s0Type": "S5",
-        "s1": "お", "s2": "こ", "s3": "そ", "s4": "と", "s5": "の", "s6": "ほ", "s7": "も", "s8": "ゅ", "s9": "ろ", "s10": "。",
-        "s11": "5", "s11Type": "CHARACTER"
+        "l0": "な", "l0Type": "L5",
+        "l1": "お", "l2": "こ", "l3": "そ", "l4": "と", "l5": "の", "l6": "ほ", "l7": "も", "l8": "ゅ", "l9": "ろ", "l10": "。",
+        "l11": "5", "l11Type": "CHARACTER"
       },
       {
-        "s0": "は", "s0Type": "S6",
-        "s1": ".", "s2": "[", "s3": "]", "s4": "っ", "s5": "(", "s6": ")", "s7": "p", "s8": "ょ", "s9": "w", "s10": "ー",
-        "s11": "6", "s11Type": "CHARACTER"
+        "l0": "は", "l0Type": "L6",
+        "l1": ".", "l2": "[", "l3": "]", "l4": "っ", "l5": "(", "l6": ")", "l7": "p", "l8": "ょ", "l9": "w", "l10": "ー",
+        "l11": "6", "l11Type": "CHARACTER"
       },
       {
-        "s0Type": "DPAD_RIGHT", "repeatable": true,
-        "s11Type": "DPAD_RIGHT"
+        "l0Type": "DPAD_RIGHT", "repeatable": true,
+        "l11Type": "DPAD_RIGHT"
       }
     ],
     [
       {
-        "s0Type": "EMOJI", "icon": "kb_ic_emoji_emotions_24",
-        "s11Type": "EMOJI"
+        "l0Type": "EMOJI", "icon": "kb_ic_emoji_emotions_24",
+        "l11Type": "EMOJI"
       },
       {
-        "s0": "ま", "s0Type": "S7",
-        "s1": "-", "s2": "a", "s3": "d", "s4": "g", "s5": "j", "s6": "m", "s7": "q", "s8": "t", "s9": "x", "s10": "・",
-        "s11": "7", "s11Type": "CHARACTER"
+        "l0": "ま", "l0Type": "L7",
+        "l1": "-", "l2": "a", "l3": "d", "l4": "g", "l5": "j", "l6": "m", "l7": "q", "l8": "t", "l9": "x", "l10": "・",
+        "l11": "7", "l11Type": "CHARACTER"
       },
       {
-        "s0": "や", "s0Type": "S8",
-        "s1": "@", "s2": "b", "s3": "e", "s4": "h", "s5": "k", "s6": "n", "s7": "r", "s8": "u", "s9": "y", "s10": "！",
-        "s11": "8", "s11Type": "CHARACTER"
+        "l0": "や", "l0Type": "L8",
+        "l1": "@", "l2": "b", "l3": "e", "l4": "h", "l5": "k", "l6": "n", "l7": "r", "l8": "u", "l9": "y", "l10": "！",
+        "l11": "8", "l11Type": "CHARACTER"
       },
       {
-        "s0": "ら", "s0Type": "S9",
-        "s1": "_", "s2": "c", "s3": "f", "s4": "i", "s5": "l", "s6": "o", "s7": "s", "s8": "v", "s9": "z", "s10": "？",
-        "s11": "9", "s11Type": "CHARACTER"
+        "l0": "ら", "l0Type": "L9",
+        "l1": "_", "l2": "c", "l3": "f", "l4": "i", "l5": "l", "l6": "o", "l7": "s", "l8": "v", "l9": "z", "l10": "？",
+        "l11": "9", "l11Type": "CHARACTER"
       },
       {
-        "s0Type": "SPACE",
-        "s11Type": "SPACE"
+        "l0Type": "SPACE",
+        "l11Type": "SPACE"
       }
     ],
     [
       {
-        "s0": "あ1", "s0Type": "NIKO_LANG",
-        "s1": "あ1", "s1Type": "NIKO_LANG",
-        "s2": "あ1", "s2Type": "NIKO_LANG",
-        "s3": "あ1", "s3Type": "NIKO_LANG",
-        "s4": "あ1", "s4Type": "NIKO_LANG",
-        "s5": "あ1", "s5Type": "NIKO_LANG",
-        "s6": "あ1", "s6Type": "NIKO_LANG",
-        "s7": "あ1", "s7Type": "NIKO_LANG",
-        "s8": "あ1", "s8Type": "NIKO_LANG",
-        "s9": "あ1", "s9Type": "NIKO_LANG",
-        "s10": "あ1", "s10Type": "NIKO_LANG",
-        "s11": "あ1", "s11Type": "NIKO_LANG"
+        "l0": "あ1", "l0Type": "NIKO_LANG",
+        "l1": "あ1", "l1Type": "NIKO_LANG",
+        "l2": "あ1", "l2Type": "NIKO_LANG",
+        "l3": "あ1", "l3Type": "NIKO_LANG",
+        "l4": "あ1", "l4Type": "NIKO_LANG",
+        "l5": "あ1", "l5Type": "NIKO_LANG",
+        "l6": "あ1", "l6Type": "NIKO_LANG",
+        "l7": "あ1", "l7Type": "NIKO_LANG",
+        "l8": "あ1", "l8Type": "NIKO_LANG",
+        "l9": "あ1", "l9Type": "NIKO_LANG",
+        "l10": "あ1", "l10Type": "NIKO_LANG",
+        "l11": "あ1", "l11Type": "NIKO_LANG"
       },
       {
-        "s0Type": "NIKO_TOGGLE",
-        "s1Type": "NIKO_TOGGLE",
-        "s2Type": "NIKO_TOGGLE",
-        "s3Type": "NIKO_TOGGLE",
-        "s4Type": "NIKO_TOGGLE",
-        "s5Type": "NIKO_TOGGLE",
-        "s6Type": "NIKO_TOGGLE",
-        "s7Type": "NIKO_TOGGLE",
-        "s8Type": "NIKO_TOGGLE",
-        "s9Type": "NIKO_TOGGLE",
-        "s10Type": "NIKO_TOGGLE",
-        "s11": "*", "s11Type": "NIKO_INPUT_STAR"
+        "l0Type": "NIKO_TOGGLE",
+        "l1Type": "NIKO_TOGGLE",
+        "l2Type": "NIKO_TOGGLE",
+        "l3Type": "NIKO_TOGGLE",
+        "l4Type": "NIKO_TOGGLE",
+        "l5Type": "NIKO_TOGGLE",
+        "l6Type": "NIKO_TOGGLE",
+        "l7Type": "NIKO_TOGGLE",
+        "l8Type": "NIKO_TOGGLE",
+        "l9Type": "NIKO_TOGGLE",
+        "l10Type": "NIKO_TOGGLE",
+        "l11": "*", "l11Type": "NIKO_INPUT_STAR"
       },
       {
-        "s0": "わ", "s0Type": "S10",
-        "s1": "1", "s2": "2", "s3": "3", "s4": "4", "s5": "5", "s6": "6", "s7": "7", "s8": "8", "s9": "9", "s10": "0",
-        "s11": "0", "s11Type": "CHARACTER"
+        "l0": "わ", "l0Type": "L10",
+        "l1": "1", "l2": "2", "l3": "3", "l4": "4", "l5": "5", "l6": "6", "l7": "7", "l8": "8", "l9": "9", "l10": "0",
+        "l11": "0", "l11Type": "CHARACTER"
       },
       {
-        "s0": "@!?", "s0Type": "NIKO_SYMBOL_PALETTE",
-        "s1": "@!?", "s1Type": "NIKO_SYMBOL_PALETTE",
-        "s2": "@!?", "s2Type": "NIKO_SYMBOL_PALETTE",
-        "s3": "@!?", "s3Type": "NIKO_SYMBOL_PALETTE",
-        "s4": "@!?", "s4Type": "NIKO_SYMBOL_PALETTE",
-        "s5": "@!?", "s5Type": "NIKO_SYMBOL_PALETTE",
-        "s6": "@!?", "s6Type": "NIKO_SYMBOL_PALETTE",
-        "s7": "@!?", "s7Type": "NIKO_SYMBOL_PALETTE",
-        "s8": "@!?", "s8Type": "NIKO_SYMBOL_PALETTE",
-        "s9": "@!?", "s9Type": "NIKO_SYMBOL_PALETTE",
-        "s10": "@!?", "s10Type": "NIKO_SYMBOL_PALETTE",
-        "s11": "#", "s11Type": "NIKO_INPUT_POUND"
+        "l0": "@!?", "l0Type": "NIKO_SYMBOL_PALETTE",
+        "l1": "@!?", "l1Type": "NIKO_SYMBOL_PALETTE",
+        "l2": "@!?", "l2Type": "NIKO_SYMBOL_PALETTE",
+        "l3": "@!?", "l3Type": "NIKO_SYMBOL_PALETTE",
+        "l4": "@!?", "l4Type": "NIKO_SYMBOL_PALETTE",
+        "l5": "@!?", "l5Type": "NIKO_SYMBOL_PALETTE",
+        "l6": "@!?", "l6Type": "NIKO_SYMBOL_PALETTE",
+        "l7": "@!?", "l7Type": "NIKO_SYMBOL_PALETTE",
+        "l8": "@!?", "l8Type": "NIKO_SYMBOL_PALETTE",
+        "l9": "@!?", "l9Type": "NIKO_SYMBOL_PALETTE",
+        "l10": "@!?", "l10Type": "NIKO_SYMBOL_PALETTE",
+        "l11": "#", "l11Type": "NIKO_INPUT_POUND"
       },
       {
-        "s0Type": "ENTER",
-        "s11Type": "ENTER"
+        "l0Type": "ENTER",
+        "l11Type": "ENTER"
       }
     ]
   ]

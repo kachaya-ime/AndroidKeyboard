@@ -44,38 +44,64 @@ object KeyViewFactory {
     }
 
     /**
+     * [KeyPresentationModel] に基づいて、スタイル適用済みの Button を生成します。
+     *
+     * @param context コンテキスト
+     * @param model 解決済みのキートップ表示情報
+     * @param tag ボタンに付与するタグオブジェクト（KeyConfig または KeySpec 等）
+     * @return スタイルが適用された Button インスタンス
+     */
+    fun createKeyButton(
+        context: Context,
+        model: KeyPresentationModel,
+        tag: Any? = null
+    ): Button {
+        val themedContext = KeyboardThemeManager.getThemedContext(context)
+        val bgRes = if (model.isFunctional) R.drawable.kb_bg_function_button_selector else R.drawable.kb_bg_character_button_selector
+
+        return CenteredIconButton(themedContext).apply {
+            this.tag = tag ?: model
+            gravity = android.view.Gravity.CENTER
+            isAllCaps = false
+            setPadding(0, 0, 0, 0)
+            setBackgroundResource(bgRes)
+            updateKeyButton(this, model, tag)
+        }
+    }
+
+    /**
      * 指定された KeyConfig に基づいて、スタイル適用済みの Button を生成します。
      *
      * @param context コンテキスト
      * @param config キーの構成情報
      * @param editorInfo エディタ情報（Enter キーアイコン解決用）
+     * @param defaultIconResId デフォルトのアイコンリソースID（指定がある場合）
      * @return スタイルが適用された Button インスタンス
      */
-    fun createKeyButton(context: Context, config: KeyConfig, editorInfo: EditorInfo? = null): Button {
-        val themedContext = KeyboardThemeManager.getThemedContext(context)
-        val isFunctional = config.code != KeyConfig.CODE_NONE
-        val bgRes = if (isFunctional) R.drawable.kb_bg_function_button_selector else R.drawable.kb_bg_character_button_selector
-
-        return CenteredIconButton(themedContext).apply {
-            tag = config
-            gravity = android.view.Gravity.CENTER
-            isAllCaps = false
-            setPadding(0, 0, 0, 0)
-            setBackgroundResource(bgRes)
-            updateKeyButton(this, config, editorInfo)
-        }
+    fun createKeyButton(
+        context: Context,
+        config: KeyConfig,
+        editorInfo: EditorInfo? = null,
+        defaultIconResId: Int = 0
+    ): Button {
+        val model = KeyPresentationResolver.resolve(config, editorInfo, defaultIconResId)
+        return createKeyButton(context, model, tag = config)
     }
 
     /**
-     * キーボタンの構成（ラベル、アイコン、フォントサイズ、機能キー用背景・テキスト色）を最新の KeyConfig に更新します。
+     * [KeyPresentationModel] に基づいて、キーボタンの表示（ラベル、アイコン、フォントサイズ、機能キー用背景・テキスト色）を更新します。
      *
      * @param b 対象の Button
-     * @param config 設定するキーの構成情報
-     * @param editorInfo エディタ情報（Enter キーアイコン解決用）
+     * @param model 解決済みのキートップ表示情報
+     * @param tag ボタンに付与するタグオブジェクト
      */
-    fun updateKeyButton(b: Button?, config: KeyConfig?, editorInfo: EditorInfo? = null) {
+    fun updateKeyButton(
+        b: Button?,
+        model: KeyPresentationModel?,
+        tag: Any? = null
+    ) {
         if (b == null) return
-        if (config == null) {
+        if (model == null) {
             updateKeyLabel(b, "")
             (b as? CenteredIconButton)?.centerIcon = null
             b.setCompoundDrawables(null, null, null, null)
@@ -83,21 +109,17 @@ object KeyViewFactory {
             return
         }
 
-        b.tag = config
-
-        val isFunctional = config.code != KeyConfig.CODE_NONE
-        val bgType = if (isFunctional) KeyBackgroundType.ACTION else KeyBackgroundType.NORMAL
-        b.background = KeyDrawableFactory.createKeyDrawableByType(b.context, bgType)
+        b.tag = tag ?: model
+        b.background = KeyDrawableFactory.createKeyDrawableByType(b.context, model.backgroundType)
 
         val themedContext = KeyboardThemeManager.getThemedContext(b.context)
         val palette = KeyboardPalette.from(b.context)
-        val textColor = if (isFunctional) palette.keyText else palette.keyText
+        val textColor = palette.keyText
         b.setTextColor(textColor)
 
         // キートップアイコンの解決
-        val iconRes = KeyIconResolver.getDrawableResId(config.code, editorInfo)
-        if (iconRes != 0) {
-            val drawable = ContextCompat.getDrawable(themedContext, iconRes)?.mutate()
+        if (model.iconResId != 0) {
+            val drawable = ContextCompat.getDrawable(themedContext, model.iconResId)?.mutate()
             if (drawable != null) {
                 DrawableCompat.setTint(drawable, textColor)
                 if (b is CenteredIconButton) {
@@ -116,7 +138,29 @@ object KeyViewFactory {
         // アイコンがない場合はテキストラベルを描画
         (b as? CenteredIconButton)?.centerIcon = null
         b.setCompoundDrawables(null, null, null, null)
-        updateKeyLabel(b, config.label)
+        updateKeyLabel(b, model.label)
+    }
+
+    /**
+     * キーボタンの構成（ラベル、アイコン、フォントサイズ、機能キー用背景・テキスト色）を最新の KeyConfig に更新します。
+     *
+     * @param b 対象の Button
+     * @param config 設定するキーの構成情報
+     * @param editorInfo エディタ情報（Enter キーアイコン解決用）
+     * @param defaultIconResId デフォルトのアイコンリソースID（指定がある場合）
+     */
+    fun updateKeyButton(
+        b: Button?,
+        config: KeyConfig?,
+        editorInfo: EditorInfo? = null,
+        defaultIconResId: Int = 0
+    ) {
+        if (config == null) {
+            updateKeyButton(b, null as KeyPresentationModel?, null)
+        } else {
+            val model = KeyPresentationResolver.resolve(config, editorInfo, defaultIconResId)
+            updateKeyButton(b, model, tag = config)
+        }
     }
 
     /**

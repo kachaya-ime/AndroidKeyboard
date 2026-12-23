@@ -85,6 +85,11 @@ sealed interface InputEvent {
         NEXT_CLAUSE,
         PREV_CANDIDATE,
         NEXT_CANDIDATE,
-        COMMIT_CANDIDATE
+        COMMIT_CANDIDATE,
+        SELECT_ALL,
+        UNDO,
+        CUT,
+        COPY,
+        PASTE
     }
 }

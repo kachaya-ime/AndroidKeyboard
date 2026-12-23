@@ -36,6 +36,7 @@ object KeyConfigActionMapper {
                 KeyConfig.CODE_PREV_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.PREV_CANDIDATE)
                 KeyConfig.CODE_NEXT_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.NEXT_CANDIDATE)
                 KeyConfig.CODE_COMMIT_CANDIDATE -> InputEvent.Command(InputEvent.CommandType.COMMIT_CANDIDATE)
+                KeyConfig.CODE_LANG -> InputEvent.Command(InputEvent.CommandType.TOGGLE_EN_JP)
                 else -> null
             }
         }
@@ -86,23 +87,24 @@ object KeyConfigActionMapper {
         KeyType.DPAD_UP -> KeyConfig.CODE_UP
         KeyType.DPAD_DOWN -> KeyConfig.CODE_DOWN
         KeyType.GAP -> KeyConfig.CODE_GAP
-        KeyType.TO_S0 -> KeyConfig.CODE_MODE_0
-        KeyType.TO_S1 -> KeyConfig.CODE_MODE_1
-        KeyType.TO_S2 -> KeyConfig.CODE_MODE_2
-        KeyType.TO_S3 -> KeyConfig.CODE_MODE_3
-        KeyType.TO_S4 -> KeyConfig.CODE_MODE_4
-        KeyType.TO_S5 -> KeyConfig.CODE_MODE_5
-        KeyType.TO_S6 -> KeyConfig.CODE_MODE_6
-        KeyType.TO_S7 -> KeyConfig.CODE_MODE_7
-        KeyType.TO_S8 -> KeyConfig.CODE_MODE_8
-        KeyType.TO_S9 -> KeyConfig.CODE_MODE_9
-        KeyType.TO_S10 -> KeyConfig.CODE_MODE_10
-        KeyType.TO_S11 -> KeyConfig.CODE_MODE_11
-        KeyType.TO_S12 -> KeyConfig.CODE_MODE_12
-        KeyType.TO_S13 -> KeyConfig.CODE_MODE_13
-        KeyType.TO_S14 -> KeyConfig.CODE_MODE_14
-        KeyType.TO_S15 -> KeyConfig.CODE_MODE_15
+        KeyType.TO_L0 -> KeyConfig.CODE_MODE_0
+        KeyType.TO_L1 -> KeyConfig.CODE_MODE_1
+        KeyType.TO_L2 -> KeyConfig.CODE_MODE_2
+        KeyType.TO_L3 -> KeyConfig.CODE_MODE_3
+        KeyType.TO_L4 -> KeyConfig.CODE_MODE_4
+        KeyType.TO_L5 -> KeyConfig.CODE_MODE_5
+        KeyType.TO_L6 -> KeyConfig.CODE_MODE_6
+        KeyType.TO_L7 -> KeyConfig.CODE_MODE_7
+        KeyType.TO_L8 -> KeyConfig.CODE_MODE_8
+        KeyType.TO_L9 -> KeyConfig.CODE_MODE_9
+        KeyType.TO_L10 -> KeyConfig.CODE_MODE_10
+        KeyType.TO_L11 -> KeyConfig.CODE_MODE_11
+        KeyType.TO_L12 -> KeyConfig.CODE_MODE_12
+        KeyType.TO_L13 -> KeyConfig.CODE_MODE_13
+        KeyType.TO_L14 -> KeyConfig.CODE_MODE_14
+        KeyType.TO_L15 -> KeyConfig.CODE_MODE_15
         KeyType.SETTINGS -> KeyConfig.CODE_SETTINGS
+        KeyType.LANG -> KeyConfig.CODE_LANG
         else -> KeyConfig.CODE_NONE
     }
 
@@ -111,6 +113,7 @@ object KeyConfigActionMapper {
         KeyConfig.CODE_CTRL -> KeyType.CTRL
         KeyConfig.CODE_SYM -> KeyType.SYMBOL
         KeyConfig.CODE_ABC -> KeyType.NORMAL
+        KeyConfig.CODE_LANG -> KeyType.LANG
         KeyConfig.CODE_ENTER -> KeyType.ENTER
         KeyConfig.CODE_BACKSPACE -> KeyType.BACKSPACE
         KeyConfig.CODE_SPACE -> KeyType.SPACE
@@ -121,22 +124,22 @@ object KeyConfigActionMapper {
         KeyConfig.CODE_UP -> KeyType.DPAD_UP
         KeyConfig.CODE_DOWN -> KeyType.DPAD_DOWN
         KeyConfig.CODE_GAP -> KeyType.GAP
-        KeyConfig.CODE_MODE_0 -> KeyType.TO_S0
-        KeyConfig.CODE_MODE_1 -> KeyType.TO_S1
-        KeyConfig.CODE_MODE_2 -> KeyType.TO_S2
-        KeyConfig.CODE_MODE_3 -> KeyType.TO_S3
-        KeyConfig.CODE_MODE_4 -> KeyType.TO_S4
-        KeyConfig.CODE_MODE_5 -> KeyType.TO_S5
-        KeyConfig.CODE_MODE_6 -> KeyType.TO_S6
-        KeyConfig.CODE_MODE_7 -> KeyType.TO_S7
-        KeyConfig.CODE_MODE_8 -> KeyType.TO_S8
-        KeyConfig.CODE_MODE_9 -> KeyType.TO_S9
-        KeyConfig.CODE_MODE_10 -> KeyType.TO_S10
-        KeyConfig.CODE_MODE_11 -> KeyType.TO_S11
-        KeyConfig.CODE_MODE_12 -> KeyType.TO_S12
-        KeyConfig.CODE_MODE_13 -> KeyType.TO_S13
-        KeyConfig.CODE_MODE_14 -> KeyType.TO_S14
-        KeyConfig.CODE_MODE_15 -> KeyType.TO_S15
+        KeyConfig.CODE_MODE_0 -> KeyType.TO_L0
+        KeyConfig.CODE_MODE_1 -> KeyType.TO_L1
+        KeyConfig.CODE_MODE_2 -> KeyType.TO_L2
+        KeyConfig.CODE_MODE_3 -> KeyType.TO_L3
+        KeyConfig.CODE_MODE_4 -> KeyType.TO_L4
+        KeyConfig.CODE_MODE_5 -> KeyType.TO_L5
+        KeyConfig.CODE_MODE_6 -> KeyType.TO_L6
+        KeyConfig.CODE_MODE_7 -> KeyType.TO_L7
+        KeyConfig.CODE_MODE_8 -> KeyType.TO_L8
+        KeyConfig.CODE_MODE_9 -> KeyType.TO_L9
+        KeyConfig.CODE_MODE_10 -> KeyType.TO_L10
+        KeyConfig.CODE_MODE_11 -> KeyType.TO_L11
+        KeyConfig.CODE_MODE_12 -> KeyType.TO_L12
+        KeyConfig.CODE_MODE_13 -> KeyType.TO_L13
+        KeyConfig.CODE_MODE_14 -> KeyType.TO_L14
+        KeyConfig.CODE_MODE_15 -> KeyType.TO_L15
         KeyConfig.CODE_SETTINGS -> KeyType.SETTINGS
         else -> KeyType.CHARACTER
     }

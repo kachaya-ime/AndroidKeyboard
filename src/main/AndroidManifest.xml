@@ -4,10 +4,12 @@
         <activity
             android:name="io.github.kachaya.keyboard.KeyboardCustomizerActivity"
             android:exported="false"
-            android:label="キー配列のカスタマイズ" />
+            android:label="キー配列のカスタマイズ"
+            android:theme="@style/KbThemeActivity" />
         <activity
             android:name="io.github.kachaya.keyboard.KeyShortcutListActivity"
             android:exported="false"
-            android:label="キーショートカットの設定" />
+            android:label="キーショートカットの設定"
+            android:theme="@style/KbThemeActivity" />
     </application>
 </manifest>

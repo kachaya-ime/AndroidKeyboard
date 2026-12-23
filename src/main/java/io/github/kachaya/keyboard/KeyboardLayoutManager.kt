@@ -107,11 +107,30 @@ object KeyboardLayoutManager {
         return layoutConfig.loadDefaultLayout(context, layoutName)
     }
 
+    fun loadLayerNames(context: Context, layoutName: String): List<String> {
+        val file = getLayoutFile(context, layoutName)
+        if (file.exists()) {
+            try {
+                val jsonString = file.readText(Charsets.UTF_8).trim()
+                val names = KeyboardLayoutParser.parseLayerNames(jsonString)
+                if (names.isNotEmpty()) return names
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load layer names: $layoutName", e)
+            }
+        }
+        val defaultJson = try {
+            context.assets.open("templates/${layoutName}_layout.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        }
+        return defaultJson?.let { KeyboardLayoutParser.parseLayerNames(it) } ?: emptyList()
+    }
+
     /**
      * 統合 KeySpec 形式のレイアウトをファイルに保存します。
      */
-    fun saveUnifiedLayout(context: Context, layoutName: String, layout: List<List<KeySpec>>) {
-        val json = KeyboardLayoutParser.toJson(layoutName.uppercase(), layout)
+    fun saveUnifiedLayout(context: Context, layoutName: String, layout: List<List<KeySpec>>, layers: List<String> = emptyList()) {
+        val json = KeyboardLayoutParser.toJson(layoutName.uppercase(), layout, layers)
         saveLayout(context, layoutName, json)
     }
 

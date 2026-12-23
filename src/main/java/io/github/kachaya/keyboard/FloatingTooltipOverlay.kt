@@ -117,7 +117,8 @@ class FloatingTooltipOverlay(
         cursorX: Float = Float.NaN,
         cursorYBottom: Float = Float.NaN,
         cursorYTop: Float = Float.NaN,
-        autoDismissDelayMs: Long = defaultAutoDismissDelayMs
+        autoDismissDelayMs: Long = defaultAutoDismissDelayMs,
+        tooltipPosition: String = "top"
     ) {
         cancelAutoDismiss()
         scheduleAutoDismiss(autoDismissDelayMs)
@@ -129,14 +130,15 @@ class FloatingTooltipOverlay(
         val tv = messageTextView ?: return
         tv.text = message
 
-        showInternal(isCursorAnchorValid, cursorX, cursorYBottom, cursorYTop)
+        showInternal(isCursorAnchorValid, cursorX, cursorYBottom, cursorYTop, tooltipPosition)
     }
 
     private fun showInternal(
         isCursorAnchorValid: Boolean,
         cursorX: Float,
         cursorYBottom: Float,
-        cursorYTop: Float
+        cursorYTop: Float,
+        tooltipPosition: String = "top"
     ) {
         val popup = popupWindow ?: return
         val contentView = popup.contentView ?: return
@@ -174,7 +176,7 @@ class FloatingTooltipOverlay(
         var screenX: Int
         var screenY: Int
 
-        if (isCursorAnchorValid && !cursorYBottom.isNaN()) {
+        if (isCursorAnchorValid && (!cursorYBottom.isNaN() || !cursorYTop.isNaN())) {
             if (cursorX.isNaN()) {
                 screenX = dpToPx(16f)
             } else {
@@ -182,14 +184,19 @@ class FloatingTooltipOverlay(
                 screenX = screenX.coerceIn(dpToPx(16f), maxOf(dpToPx(16f), screenWidth - popupWidth - dpToPx(16f)))
             }
 
-            val preferredY = cursorYBottom.toInt() + dpToPx(4f)
-            if (preferredY + popupHeight <= maxBottomY) {
-                screenY = preferredY
-            } else {
-                screenY = if (!cursorYTop.isNaN()) {
-                    cursorYTop.toInt() - popupHeight - dpToPx(4f)
+            if ("top" == tooltipPosition) {
+                val preferredY = if (!cursorYTop.isNaN()) cursorYTop.toInt() - popupHeight - dpToPx(4f) else cursorYBottom.toInt() - popupHeight - dpToPx(4f)
+                if (preferredY >= dpToPx(8f)) {
+                    screenY = preferredY
                 } else {
-                    cursorYBottom.toInt() - popupHeight - dpToPx(4f)
+                    screenY = if (!cursorYBottom.isNaN()) cursorYBottom.toInt() + dpToPx(4f) else preferredY
+                }
+            } else {
+                val preferredY = if (!cursorYBottom.isNaN()) cursorYBottom.toInt() + dpToPx(4f) else cursorYTop.toInt() + dpToPx(4f)
+                if (preferredY + popupHeight <= maxBottomY) {
+                    screenY = preferredY
+                } else {
+                    screenY = if (!cursorYTop.isNaN()) cursorYTop.toInt() - popupHeight - dpToPx(4f) else preferredY
                 }
             }
         } else {
